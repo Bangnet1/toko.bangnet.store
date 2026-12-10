@@ -20,7 +20,29 @@ export default function App(){
  async function lookupOrder(){if(!db||!trackingCode.trim()||trackingPhone.replace(/\D/g,"").length<8){setMessage("Masukkan kode pesanan dan nomor WhatsApp yang digunakan saat checkout.");return;}setTrackingBusy(true);setTrackingOrder(null);const {data,error}=await db.functions.invoke("store-order-status",{body:{order_code:trackingCode.trim(),customer_phone:trackingPhone}});setTrackingBusy(false);if(error||!data?.order){setMessage(data?.error||error?.message||"Pesanan tidak ditemukan.");return;}setTrackingOrder(data.order);}
  function openTracking(){setTrackingOpen(true);const code=sessionStorage.getItem("bangnet_last_order")||new URLSearchParams(window.location.search).get("order_id")||"";const savedPhone=sessionStorage.getItem("bangnet_last_phone")||"";if(code)setTrackingCode(code);if(savedPhone)setTrackingPhone(savedPhone);}
  async function login(){if(!db)return;setBusy(true);const {data,error}=await db.auth.signInWithPassword({email,password});setBusy(false);if(error){setMessage("Login gagal. Periksa email dan password.");return;}setUser(data.user);setMessage("Login berhasil.");}
- async function customerAuth(){if(!db)return;const normalizedEmail=authEmail.trim().toLowerCase();if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)){setMessage("Masukkan alamat email yang valid.");return;}const allowed=["gmail.com","googlemail.com","yahoo.com","yahoo.co.id","hotmail.com","outlook.com","outlook.co.id"];if(!allowed.includes(normalizedEmail.split("@")[1])){setMessage("Gunakan email Gmail, Yahoo, Hotmail, atau Outlook.");return;}if(authPassword.length<6){setMessage("Password minimal 6 karakter.");return;}if(authMode==="register"&&authPassword!==authConfirmPassword){setMessage("Konfirmasi password belum sama.");return;}if(authMode==="register"&&authName.trim().length<2){setMessage("Masukkan nama lengkap minimal 2 karakter.");return;}setBusy(true);if(authMode==="register"){const {data,error}=await db.auth.signUp({email:normalizedEmail,password:authPassword,options:{data:{full_name:authName.trim(),phone:authPhone.replace(/[^\d+]/g,"")}}});setBusy(false);if(error){setMessage(error.message);return;}if(data.session){setUser(data.user);setName(authName.trim());setPhone(authPhone);setMessage("Akun berhasil dibuat dan login.");}else setMessage("Pendaftaran berhasil. Periksa email untuk verifikasi akun.");}else{const {data,error}=await db.auth.signInWithPassword({email:normalizedEmail,password:authPassword});setBusy(false);if(error){setMessage("Login gagal. Periksa email, password, atau verifikasi email.");return;}setUser(data.user);setName(String(data.user.user_metadata?.full_name||""));setPhone(String(data.user.user_metadata?.phone||""));setMessage("Berhasil login.");}} 
+ async function customerAuth(){
+  if(!db){setMessage("Layanan pendaftaran belum terhubung. Coba beberapa saat lagi.");return;}
+  const normalizedEmail=authEmail.trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){setMessage("Masukkan alamat email yang valid.");return;}
+  if(authPassword.length<6){setMessage("Password minimal 6 karakter.");return;}
+  if(authMode==="register"&&authPassword!==authConfirmPassword){setMessage("Konfirmasi password belum sama.");return;}
+  if(authMode==="register"&&authName.trim().length<2){setMessage("Masukkan nama lengkap minimal 2 karakter.");return;}
+  setBusy(true);
+  try{
+   if(authMode==="register"){
+    const {data,error}=await db.auth.signUp({email:normalizedEmail,password:authPassword,options:{data:{full_name:authName.trim(),phone:authPhone.replace(/[^\d+]/g,"")}}});
+    if(error){setMessage(error.message||"Pendaftaran gagal. Silakan coba kembali.");return;}
+    if(data.session&&data.user){setUser(data.user);setName(authName.trim());setPhone(authPhone);setAccountOpen(false);setMessage("Akun berhasil dibuat dan Anda sudah login.");}
+    else setMessage("Pendaftaran berhasil. Silakan periksa email untuk verifikasi akun sebelum masuk.");
+   }else{
+    const {data,error}=await db.auth.signInWithPassword({email:normalizedEmail,password:authPassword});
+    if(error){setMessage("Login gagal: "+error.message);return;}
+    setUser(data.user);setName(String(data.user.user_metadata?.full_name||""));setPhone(String(data.user.user_metadata?.phone||""));setMessage("Berhasil login.");
+   }
+  }catch(error){
+   setMessage(error instanceof Error?"Terjadi kendala: "+error.message:"Koneksi bermasalah. Periksa internet lalu coba lagi.");
+  }finally{setBusy(false);}
+ }
  async function googleCustomerLogin(){if(!db)return;const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin}});if(error)setMessage("Login Google belum tersedia. Periksa konfigurasi provider Google di Supabase.");}
  async function resetCustomerPassword(){if(!db)return;const normalizedEmail=authEmail.trim().toLowerCase();if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)){setMessage("Masukkan email terlebih dahulu untuk reset password.");return;}setBusy(true);const {error}=await db.auth.resetPasswordForEmail(normalizedEmail,{redirectTo:window.location.origin});setBusy(false);setMessage(error?"Gagal mengirim email reset password. Periksa konfigurasi email Supabase.":"Link reset password telah dikirim jika alamat email terdaftar.");}
  async function loadCustomerOrders(){if(!db||!user)return;setHistoryBusy(true);const {data,error}=await db.functions.invoke("store-customer-orders");setHistoryBusy(false);if(error||!data?.orders){setMessage(data?.error||error?.message||"Gagal memuat riwayat transaksi.");return;}setCustomerOrders(data.orders);}
