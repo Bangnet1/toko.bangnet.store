@@ -149,7 +149,6 @@ export default function App(){
      </aside>
     </div>
     <section className="rounded-3xl border border-white/10 bg-[#111a30] p-6"><h2 className="text-lg font-extrabold">Produk dipesan</h2><div className="mt-5 space-y-4">{(trackingOrder.items||[]).map((item:any,i:number)=><div key={i} className="flex items-center justify-between gap-4"><div><div className="font-bold">{item.name||item.product_name||"Produk"}</div><div className="mt-1 text-xs text-slate-400">{item.name||item.product_name} × {item.quantity||item.qty||1}</div></div><b>{rupiah(Number(item.unit_price||item.price||0)*Number(item.quantity||item.qty||1))}</b></div>)}</div></section>
-   </div>
    </>}
   </div>
  </main>}
