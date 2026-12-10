@@ -45,17 +45,32 @@ export default function App(){
   const {data,error}=await db.functions.invoke("store-upload-payment-proof",{body:form});
   setProofUploading(false);
   if(error||!data?.success){setMessage(data?.error||error?.message||"Gagal mengunggah bukti pembayaran.");return;}
+  // Persist the order identity before leaving the payment panel so refresh/back keeps context.
+  sessionStorage.setItem("bangnet_last_order",manualOrder.order_code);
+  sessionStorage.setItem("bangnet_last_phone",phone);
   setMessage("Bukti pembayaran berhasil diunggah dan menunggu verifikasi admin.");
   setPaymentProofFile(null);
   setCheckout(false);
   setManualOrder(null);
   setQrisImage("");
+  setTrackingOrder(null);
   setTrackingCode(manualOrder.order_code);
   setTrackingPhone(phone);
+  setHistoryOpen(false);
   setTrackingOpen(true);
-  await lookupOrder();
+  // Pass explicit values: React state updates above are asynchronous, so do not read stale state.
+  await lookupOrder(false,manualOrder.order_code,phone);
  }
- async function lookupOrder(preserveExisting=false){if(!db||!trackingCode.trim()||trackingPhone.replace(/\D/g,"").length<8){setMessage("Data pesanan tidak lengkap. Silakan kembali ke riwayat pesanan.");return;}setTrackingBusy(true);if(!preserveExisting)setTrackingOrder(null);const {data,error}=await db.functions.invoke("store-order-status",{body:{order_code:trackingCode.trim(),customer_phone:trackingPhone}});setTrackingBusy(false);if(error||!data?.order){setMessage(data?.error||error?.message||"Pesanan tidak ditemukan.");return;}setTrackingOrder(data.order);}
+ async function lookupOrder(preserveExisting=false,orderCode=trackingCode,customerPhone=trackingPhone){
+  const code=String(orderCode||"").trim().toUpperCase(),phoneValue=String(customerPhone||"");
+  if(!db||!code||phoneValue.replace(/\D/g,"").length<8){setMessage("Data pesanan tidak lengkap. Silakan kembali ke riwayat pesanan.");return;}
+  setTrackingBusy(true);
+  if(!preserveExisting)setTrackingOrder(null);
+  const {data,error}=await db.functions.invoke("store-order-status",{body:{order_code:code,customer_phone:phoneValue}});
+  setTrackingBusy(false);
+  if(error||!data?.order){setMessage(data?.error||error?.message||"Detail pesanan belum dapat dimuat. Silakan tekan Refresh.");return;}
+  setTrackingOrder(data.order);
+ }
  function openHistory(){setHeaderMenu(false);setProfileMenu(false);setTrackingOpen(false);setHistoryOpen(true);if(user)void loadCustomerOrders();}
  async function login(){if(!db)return;setBusy(true);const {data,error}=await db.auth.signInWithPassword({email,password});setBusy(false);if(error){setMessage("Login gagal. Periksa email dan password.");return;}setUser(data.user);setMessage("Login berhasil.");}
  async function customerAuth(){
