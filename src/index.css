@@ -374,3 +374,49 @@ html.light-mode body section .store-product-card .product-art h3{color:#fff!impo
 html.light-mode body section .store-product-card .product-art .text-white{color:#fff!important}
 html.light-mode body section .store-product-card .product-art .text-slate-300{color:#e2e8f0!important}
 html.light-mode body section .store-product-card .product-art .text-emerald-300{color:#6ee7b7!important}
+
+
+/* Active order checkpoint pulse: only the current status node animates */
+.order-progress-node.is-active{
+ position:relative;
+ z-index:1;
+ background:#0d9f83;
+ color:#ecfeff;
+ border-color:rgba(94,234,212,.65);
+ box-shadow:0 0 0 5px rgba(20,184,166,.13),0 0 22px rgba(20,184,166,.52);
+ animation:orderCheckpointPulse 1.6s ease-in-out infinite;
+}
+.order-progress-node.is-active::before,
+.order-progress-node.is-active::after{
+ content:"";
+ position:absolute;
+ inset:-7px;
+ border:2px solid rgba(45,212,191,.58);
+ border-radius:inherit;
+ pointer-events:none;
+ animation:orderCheckpointRipple 1.8s ease-out infinite;
+}
+.order-progress-node.is-active::after{
+ animation-delay:.9s;
+}
+.order-progress-step:has(.order-progress-node.is-active) > span{
+ color:#6ee7d0!important;
+ text-shadow:0 0 12px rgba(45,212,191,.25);
+}
+@keyframes orderCheckpointPulse{
+ 0%,100%{transform:scale(1);filter:brightness(1)}
+ 50%{transform:scale(1.08);filter:brightness(1.22)}
+}
+@keyframes orderCheckpointRipple{
+ 0%{transform:scale(.82);opacity:.75}
+ 100%{transform:scale(1.65);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+ .order-progress-node.is-active,
+ .order-progress-node.is-active::before,
+ .order-progress-node.is-active::after{animation:none!important}
+ .order-progress-node.is-active{box-shadow:0 0 0 5px rgba(20,184,166,.16),0 0 18px rgba(20,184,166,.38)}
+}
+@media(max-width:480px){
+ .order-progress-node.is-active{box-shadow:0 0 0 4px rgba(20,184,166,.13),0 0 16px rgba(20,184,166,.4)}
+}
