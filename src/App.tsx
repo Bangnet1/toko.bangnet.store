@@ -13,8 +13,8 @@ const rupiah=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currenc
 const orderFullyDelivered=(order:any)=>{const items=Array.isArray(order?.items)?order.items:[];const fulfillments=Array.isArray(order?.fulfillments)?order.fulfillments:[];return items.length>0&&items.every((item:any)=>fulfillments.some((f:any)=>String(f.product_name||"").trim()===String(item.name||item.product_name||"").trim()));};
 const renderDeliveryData=(value:unknown)=>{
  const text=String(value??"");
- return text.split(/(https?:\\/\\/[^\\s]+)/g).map((part,i)=>{
-  if(!/^https?:\\/\\//i.test(part))return <span key={i} className="whitespace-pre-wrap">{part}</span>;
+ return text.split(/(\\s+)/g).map((part,i)=>{
+  if(!/^https?:/i.test(part))return <span key={i} className="whitespace-pre-wrap">{part}</span>;
   const clean=part.replace(/[),.!?;]+$/,"");
   const suffix=part.slice(clean.length);
   return <span key={i}><a href={clean} target="_blank" rel="noopener noreferrer" className="my-1 inline-flex max-w-full flex-wrap items-center gap-1 break-all rounded-lg bg-teal-500/10 px-2 py-1 font-semibold text-teal-300 underline decoration-teal-400/60 underline-offset-2 hover:bg-teal-500/20">{clean}<span className="whitespace-nowrap text-[11px] font-extrabold">Buka link ↗</span></a>{suffix}</span>;
