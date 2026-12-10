@@ -420,3 +420,27 @@ html.light-mode body section .store-product-card .product-art .text-emerald-300{
 @media(max-width:480px){
  .order-progress-node.is-active{box-shadow:0 0 0 4px rgba(20,184,166,.13),0 0 16px rgba(20,184,166,.4)}
 }
+
+
+/* Mobile overlay scrolling: keep fixed product detail independently scrollable */
+@media(max-width:767px){
+ .store-overlay-scroll{
+  position:fixed!important;
+  top:68px!important;
+  right:0!important;
+  bottom:0!important;
+  left:0!important;
+  width:100%!important;
+  height:auto!important;
+  max-height:calc(100dvh - 68px)!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:contain!important;
+  touch-action:pan-y!important;
+  padding-bottom:calc(24px + env(safe-area-inset-bottom))!important;
+ }
+ .store-overlay-scroll>*{
+  touch-action:pan-y;
+ }
+}
