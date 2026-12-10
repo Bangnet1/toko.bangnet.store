@@ -66,7 +66,6 @@ export default function App(){
  async function uploadPaymentProof(){
   if(!manualOrder||!paymentProofFile||!db)return;
   setProofUploading(true);
-  setProofUploading(true);
   let uploadFile:File;
   try{uploadFile=await compressPaymentProof(paymentProofFile);}
   catch{uploadFile=paymentProofFile;}
