@@ -27,6 +27,9 @@ jobs:
         run: npm install
       - name: Build Vite app
         run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://wectusglyacjqtapyvpr.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_0uDuEdDgIlOFCW23e_-o9g_RadhCYus
       - name: Upload production build
         uses: actions/upload-pages-artifact@v3
         with:
