@@ -94,6 +94,10 @@ async function notification(req: Request) {
     .eq("midtrans_order_id", orderId).maybeSingle();
   if (error || !order) return reply({ error: "Order not found." }, 404);
   if (Number(grossAmount) !== Number(order.total_amount)) return reply({ error: "Amount mismatch." }, 400);
+  // Final states are immutable here: late/replayed callbacks cannot reopen or downgrade orders.
+  if (["paid", "expired", "failed", "cancelled", "refunded"].includes(order.status)) {
+    return reply({ received: true, unchanged: true });
+  }
 
   const trx = String(body.transaction_status || "");
   const fraud = String(body.fraud_status || "");
@@ -104,8 +108,6 @@ async function notification(req: Request) {
   else if (trx === "refund" || trx === "partial_refund") nextStatus = "refunded";
   else if (trx === "pending") nextStatus = "pending";
 
-  // A late non-success callback must never downgrade an already-paid order.
-  if (order.status === "paid" && nextStatus !== "refunded") return reply({ received: true, unchanged: true });
   if (nextStatus) {
     const update: Record<string, unknown> = {
       status: nextStatus, payment_type: body.payment_type || null,
