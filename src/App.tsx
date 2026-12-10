@@ -139,15 +139,10 @@ export default function App(){
     <button onClick={()=>{setTrackingOpen(false);setHistoryOpen(true);if(user)void loadCustomerOrders();}} className="text-sm font-semibold text-slate-300 hover:text-white">← Ke daftar pesanan</button>
     <button disabled={trackingBusy} onClick={()=>void lookupOrder()} className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold hover:bg-white/10 disabled:opacity-50"><RefreshCw size={13} className="mr-2 inline"/> {trackingBusy?"Memuat...":"Refresh"}</button>
    </div>
-   {!trackingOrder?<section className="rounded-3xl border border-white/10 bg-[#111a30] p-6">
-    <div className="text-xs font-bold uppercase tracking-widest text-teal-300">Pelacakan pesanan</div>
-    <h1 className="mt-2 text-2xl font-extrabold">Detail pesanan belum tersedia</h1>
-    <p className="mt-2 text-sm text-slate-400">Pastikan Anda membuka pesanan dari riwayat transaksi atau masukkan kode pesanan dan nomor WhatsApp checkout.</p>
-    <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-     <input value={trackingCode} onChange={e=>setTrackingCode(e.target.value.toUpperCase())} placeholder="Kode pesanan" className="rounded-xl border border-white/10 bg-[#0b1222] p-3 text-sm"/>
-     <input value={trackingPhone} onChange={e=>setTrackingPhone(e.target.value.replace(/[^\\d+]/g,""))} placeholder="Nomor WhatsApp" className="rounded-xl border border-white/10 bg-[#0b1222] p-3 text-sm"/>
-     <button disabled={trackingBusy} onClick={()=>void lookupOrder()} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold disabled:opacity-50">Periksa pesanan</button>
-    </div>
+   {!trackingOrder?<section className="rounded-3xl border border-white/10 bg-[#111a30] p-10 text-center">
+    <RefreshCw className={`mx-auto mb-3 text-teal-300 ${trackingBusy?"animate-spin":""}`} size={28}/>
+    <h1 className="text-lg font-extrabold">{trackingBusy?"Memuat detail pesanan...":"Detail pesanan tidak dapat dimuat"}</h1>
+    <p className="mt-2 text-sm text-slate-400">{trackingBusy?"Sedang mengambil status pesanan dari riwayat transaksi Anda.":"Silakan kembali ke riwayat pesanan dan pilih pesanan yang ingin dilacak."}</p>
    </section>:<>
     <section className="rounded-3xl border border-white/10 bg-[#111a30] p-6 sm:p-8">
      <div className="flex flex-wrap items-start justify-between gap-4">
