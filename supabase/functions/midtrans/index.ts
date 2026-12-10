@@ -113,7 +113,7 @@ async function notification(req: Request) {
       status: nextStatus, payment_type: body.payment_type || null,
       payment_status: trx, payment_status_code: statusCode, updated_at: new Date().toISOString(),
     };
-    if (nextStatus === "paid") update.paid_at = new Date().toISOString();
+    if (nextStatus === "paid") { update.paid_at = new Date().toISOString(); update.fulfillment_status = "pending"; }
     await db.from("store_orders").update(update).eq("id", order.id);
     if (nextStatus === "failed" || nextStatus === "expired") {
       await db.rpc("store_release_order_stock", { p_order_id: order.id });
