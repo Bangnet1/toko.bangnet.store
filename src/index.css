@@ -339,3 +339,32 @@ html.light-mode body section.steps-section .steps-card{
 html.light-mode body section.steps-section .steps-card>div:first-child{color:#6246c7!important}
 html.light-mode body section.steps-section .steps-card h3{color:#17243b!important}
 html.light-mode body section.steps-section .steps-card p{color:#52627a!important}
+
+
+/* FAQ: accessible contrast in light mode */
+html.light-mode body section.faq-section{color:#17243b!important}
+html.light-mode body section.faq-section h2{color:#14233d!important}
+html.light-mode body section.faq-section>div>div:first-child>div:first-child{color:#6042bd!important}
+html.light-mode body section.faq-section>div>div:first-child>p{color:#52627a!important}
+html.light-mode body section.faq-section>div>div:first-child>a{
+ color:#263650!important;background:#fff!important;border-color:#cbd7e6!important;
+ box-shadow:0 3px 10px rgba(30,55,90,.05)!important;
+}
+html.light-mode body section.faq-section>div>div:first-child>a:hover{
+ background:#f5f8ff!important;border-color:#9eafd0!important;
+}
+html.light-mode body section.faq-section .faq-item{
+ background:#fff!important;background-image:none!important;
+ border:1px solid #d4deeb!important;
+ box-shadow:0 5px 16px rgba(30,50,80,.055)!important;
+}
+html.light-mode body section.faq-section .faq-item>button{
+ background:#fff!important;color:#17243b!important;font-weight:800!important;
+}
+html.light-mode body section.faq-section .faq-item>button:hover{background:#f5f7fc!important}
+html.light-mode body section.faq-section .faq-item>button>span{
+ color:#6546c8!important;font-weight:900!important;
+}
+html.light-mode body section.faq-section .faq-item>p{
+ background:#f7f9fd!important;border-color:#e0e7f0!important;color:#46566e!important;
+}
