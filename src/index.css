@@ -136,3 +136,72 @@ html.light-mode .scrollbar-hide{scrollbar-color:#cbd5e1 transparent}
  header button{width:38px!important;height:38px!important}
  #produk .grid{gap:8px!important}
 }
+
+
+/* High-contrast light theme: hero and category panel */
+html.light-mode main>section.relative.overflow-hidden{
+ background:linear-gradient(115deg,#eaf5ff 0%,#f7f8ff 52%,#f3efff 100%)!important;
+ color:#14213a!important;
+}
+html.light-mode main>section.relative.overflow-hidden>.relative.mx-auto>div:first-child .inline-flex{
+ background:#d9f5ed!important;border-color:#a8e7d6!important;color:#08785f!important;
+}
+html.light-mode main>section.relative.overflow-hidden h1{
+ color:#14213a!important;
+}
+html.light-mode main>section.relative.overflow-hidden h1 .gradient-text{
+ background:linear-gradient(100deg,#5b3bd6 0%,#087f83 100%)!important;
+ -webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;
+}
+html.light-mode main>section.relative.overflow-hidden p,
+html.light-mode main>section.relative.overflow-hidden .text-slate-400,
+html.light-mode main>section.relative.overflow-hidden .text-slate-500{
+ color:#475569!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass{
+ background:#ffffff!important;border:1px solid #d8e2f0!important;
+ box-shadow:0 18px 50px rgba(35,55,90,.11)!important;backdrop-filter:none!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass>div:first-child{
+ color:#52627a!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass h2{
+ color:#17243b!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass button{
+ background:#f5f8fd!important;border:1px solid #dce5f0!important;color:#17243b!important;
+ box-shadow:0 2px 8px rgba(30,55,90,.035)!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass button:hover{
+ background:#edf3fc!important;border-color:#b9c9df!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass button>div:first-child{
+ color:#5b45c7!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass button>div:nth-child(2){
+ color:#17243b!important;font-weight:800!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass button>div:last-child{
+ color:#64748b!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass>div:last-child{
+ background:#eaf8f5!important;border:1px solid #d0eee7!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass>div:last-child .text-sm{
+ color:#145b52!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass>div:last-child .text-xs{
+ color:#526b70!important;
+}
+html.light-mode main>section.relative.overflow-hidden .glass svg{color:#0b9b83!important}
+html.light-mode main>section.relative.overflow-hidden a[class*="bg-gradient"]{
+ background:linear-gradient(100deg,#6846df,#5146d8)!important;color:#fff!important;
+ box-shadow:0 8px 20px rgba(91,70,210,.2)!important;
+}
+html.light-mode main>section.relative.overflow-hidden .text-xs.text-slate-400{
+ color:#52627a!important;
+}
+@media(max-width:767px){
+ html.light-mode main>section.relative.overflow-hidden{background:linear-gradient(160deg,#eaf5ff,#f8f9ff 62%,#f3efff)!important}
+ html.light-mode main>section.relative.overflow-hidden .glass{padding:16px!important}
+}
