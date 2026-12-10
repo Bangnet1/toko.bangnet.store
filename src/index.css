@@ -232,3 +232,34 @@ html.light-mode main>section.relative.overflow-hidden .text-xs.text-slate-400{
  section.relative.overflow-hidden>.relative.mx-auto{padding-left:14px!important;padding-right:14px!important}
  #produk .grid{gap:8px!important}
 }
+
+
+/* Final mobile scroll fix: keep document as the only vertical scroll container */
+@media(max-width:767px){
+ html,body{
+  height:auto!important;min-height:100%!important;
+  overflow-x:clip!important;overflow-y:scroll!important;
+  overscroll-behavior-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  touch-action:pan-y!important;
+ }
+ body{position:relative!important}
+ #root{
+  height:auto!important;min-height:100vh!important;
+  overflow-x:clip!important;overflow-y:visible!important;
+  position:relative!important;
+ }
+ #root>.min-h-screen{
+  height:auto!important;min-height:100vh!important;
+  max-height:none!important;
+  overflow-x:clip!important;overflow-y:visible!important;
+  position:relative!important;
+ }
+ main,main>section,main>section>.mx-auto{
+  height:auto!important;max-height:none!important;
+  overflow-x:clip!important;overflow-y:visible!important;
+  overscroll-behavior-y:auto!important;
+ }
+ section{overscroll-behavior: auto!important}
+ .modal-backdrop{overscroll-behavior:contain}
+}
