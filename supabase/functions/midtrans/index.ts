@@ -29,9 +29,10 @@ async function sha512(value: string) {
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function createManualQrisOrder(customerName: string, customerPhone: string, items: unknown[], fallbackReason?: string) {
+async function createManualQrisOrder(customerName: string, customerPhone: string, items: unknown[], customerUserId: string | null, fallbackReason?: string) {
   const { data: order, error } = await db.rpc("store_create_order", {
     p_customer_name: customerName, p_customer_phone: customerPhone, p_items: items,
+    p_customer_user_id: customerUserId,
   });
   if (error || !order) {
     return reply({ error: "Pembayaran otomatis gagal dan pesanan QRIS manual tidak dapat dibuat karena stok berubah atau tidak mencukupi." }, 409);
@@ -59,6 +60,17 @@ async function createManualQrisOrder(customerName: string, customerPhone: string
 }
 
 async function createPayment(req: Request) {
+  // Resolve the signed-in customer from Supabase Auth; never trust a user ID from the request body.
+  let customerUserId: string | null = null;
+  const authorization = req.headers.get("authorization") || "";
+  if (authorization.toLowerCase().startsWith("bearer ")) {
+    const accessToken = authorization.slice(7).trim();
+    const { data: authData, error: authError } = await db.auth.getUser(accessToken);
+    if (authError || !authData.user) {
+      return reply({ error: "Sesi login tidak valid. Silakan masuk kembali sebelum checkout." }, 401);
+    }
+    customerUserId = authData.user.id;
+  }
   const body = await req.json();
   const customerName = String(body.customer_name || "").trim().slice(0, 100);
   const customerPhone = String(body.customer_phone || "").replace(/[^0-9+]/g, "").slice(0, 20);
@@ -68,14 +80,15 @@ async function createPayment(req: Request) {
   }
 
   if (body.payment_method === "qris") {
-    return await createManualQrisOrder(customerName, customerPhone, items);
+    return await createManualQrisOrder(customerName, customerPhone, items, customerUserId);
   }
   if (!serverKey) {
-    return await createManualQrisOrder(customerName, customerPhone, items, "Midtrans belum dikonfigurasi.");
+    return await createManualQrisOrder(customerName, customerPhone, items, customerUserId, "Midtrans belum dikonfigurasi.");
   }
 
   const { data: order, error: orderError } = await db.rpc("store_create_order", {
     p_customer_name: customerName, p_customer_phone: customerPhone, p_items: items,
+    p_customer_user_id: customerUserId,
   });
   if (orderError || !order) return reply({ error: "Produk tidak tersedia atau stok tidak mencukupi." }, 400);
 
@@ -118,7 +131,7 @@ async function createPayment(req: Request) {
     status: "failed", payment_status: "create_failed", updated_at: new Date().toISOString(),
   }).eq("id", order.id);
 
-  return await createManualQrisOrder(customerName, customerPhone, items, failureReason);
+  return await createManualQrisOrder(customerName, customerPhone, items, customerUserId, failureReason);
 }
 
 async function notification(req: Request) {
