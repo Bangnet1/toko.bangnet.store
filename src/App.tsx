@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from "react";
 import QRCode from "qrcode";
 import {QRIS_PAYLOAD} from "./qris";
 import {createClient,type User} from "@supabase/supabase-js";
-import {Zap,Search,ShoppingCart,Plus,Minus,X,ShieldCheck,Package,ArrowRight,LockKeyhole,ClipboardList,Boxes,LogOut,RefreshCw,MessageCircle,Eye,EyeOff,Menu,Wallet,History,UserCircle,ChevronDown,Sun,Moon} from "lucide-react";
+import {Zap,Search,ShoppingCart,Plus,Minus,X,ShieldCheck,Package,ArrowRight,LockKeyhole,ClipboardList,Boxes,LogOut,RefreshCw,MessageCircle,Eye,EyeOff,Menu,Wallet,History,UserCircle,ChevronDown,Sun,Moon,Clock3,Truck,Check} from "lucide-react";
 const url=import.meta.env.VITE_SUPABASE_URL as string|undefined;
 const key=import.meta.env.VITE_SUPABASE_ANON_KEY as string|undefined;
 const db=url&&key?createClient(url,key):null;
@@ -152,8 +152,9 @@ export default function App(){
       <div className="text-left sm:text-right"><div className="text-xs text-slate-400">Total</div><div className="mt-1 text-2xl font-extrabold text-blue-400">{rupiah(Number(trackingOrder.total_amount))}</div><div className="mt-1 text-xs text-slate-400">Status: <b className="text-white">{({pending:"Menunggu pembayaran",paid:"Selesai",failed:"Gagal",expired:"Kedaluwarsa",cancelled:"Dibatalkan",refunded:"Dikembalikan"} as Record<string,string>)[trackingOrder.status]||trackingOrder.status}</b></div>
       </div>
      </div>
-     <div className="mt-8 flex items-center justify-between gap-2">
-      {([{label:"Menunggu pembayaran",icon:"◷",done:true},{label:"Diproses",icon:"♧",done:["paid","processing","completed"].includes(trackingOrder.status)},{label:"Selesai",icon:"✓",done:["completed","fulfilled"].includes(trackingOrder.status)}]).map((step:any,i:number)=><div key={step.label} className="flex flex-1 flex-col items-center text-center"><div className={`flex h-12 w-12 items-center justify-center rounded-full text-xl font-bold ${step.done?"bg-emerald-500 text-white":"bg-slate-700 text-slate-300"}`}>{step.icon}</div><span className={`mt-3 text-[11px] font-bold sm:text-sm ${step.done?"text-emerald-300":"text-slate-400"}`}>{step.label}</span></div>)}
+     <div className="order-progress mt-8" data-stage={["completed","fulfilled"].includes(trackingOrder.status)?"complete":["paid","processing"].includes(trackingOrder.status)?"processing":["failed","expired","cancelled"].includes(trackingOrder.status)?"failed":"pending"}>
+      <div className="order-progress-track" aria-hidden="true"><div className="order-progress-rgb"/></div>
+      {([{label:"Menunggu pembayaran",done:true,Icon:Clock3},{label:"Diproses",done:["paid","processing","completed","fulfilled"].includes(trackingOrder.status),Icon:Truck},{label:"Selesai",done:["completed","fulfilled"].includes(trackingOrder.status),Icon:Check}]).map((step:any,i:number)=><div key={step.label} className="order-progress-step"><div className={`order-progress-node ${step.done?"is-done":""} ${i===1&&["paid","processing"].includes(trackingOrder.status)?"is-current":""} `}><step.Icon size={21} strokeWidth={2.2}/></div><span className={`mt-3 text-[11px] font-bold sm:text-sm ${step.done?"text-emerald-300":"text-slate-400"}`}>{step.label}</span></div>)}
      </div>
     </section>
     <div className="grid gap-6 lg:grid-cols-[1.35fr_.85fr]">
