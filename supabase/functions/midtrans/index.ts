@@ -29,17 +29,51 @@ async function sha512(value: string) {
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function createManualQrisOrder(customerName: string, customerPhone: string, items: unknown[], fallbackReason?: string) {
+  const { data: order, error } = await db.rpc("store_create_order", {
+    p_customer_name: customerName, p_customer_phone: customerPhone, p_items: items,
+  });
+  if (error || !order) {
+    return reply({ error: "Pembayaran otomatis gagal dan pesanan QRIS manual tidak dapat dibuat karena stok berubah atau tidak mencukupi." }, 409);
+  }
+  const { error: updateError } = await db.from("store_orders").update({
+    payment_provider: "qris_manual",
+    payment_type: "QRIS Manual",
+    payment_status: "awaiting_manual_payment",
+    updated_at: new Date().toISOString(),
+  }).eq("id", order.id);
+  if (updateError) {
+    await db.rpc("store_release_order_stock", { p_order_id: order.id });
+    await db.from("store_orders").update({
+      status: "failed", payment_status: "manual_setup_failed", updated_at: new Date().toISOString(),
+    }).eq("id", order.id);
+    return reply({ error: "Pesanan QRIS manual gagal disiapkan. Silakan coba kembali." }, 500);
+  }
+  return reply({
+    order_code: order.order_code,
+    total_amount: order.total_amount,
+    payment_method: "qris",
+    fallback_to_qris: Boolean(fallbackReason),
+    fallback_reason: fallbackReason || null,
+  });
+}
+
 async function createPayment(req: Request) {
-  if (!serverKey) return reply({ error: "MIDTRANS_SERVER_KEY belum diatur di Supabase Secrets." }, 503);
   const body = await req.json();
   const customerName = String(body.customer_name || "").trim().slice(0, 100);
   const customerPhone = String(body.customer_phone || "").replace(/[^0-9+]/g, "").slice(0, 20);
   const items = Array.isArray(body.items) ? body.items : [];
-  if (customerName.length < 2 || customerPhone.replace(/\D/g, "").length < 8 || items.length < 1 || items.length > 20) {
+  if (customerName.length < 2 || customerPhone.replace(/\\D/g, "").length < 8 || items.length < 1 || items.length > 20) {
     return reply({ error: "Data checkout tidak valid." }, 400);
   }
 
-  // RPC locks product rows, recalculates prices from the database and reserves stock atomically.
+  if (body.payment_method === "qris") {
+    return await createManualQrisOrder(customerName, customerPhone, items);
+  }
+  if (!serverKey) {
+    return await createManualQrisOrder(customerName, customerPhone, items, "Midtrans belum dikonfigurasi.");
+  }
+
   const { data: order, error: orderError } = await db.rpc("store_create_order", {
     p_customer_name: customerName, p_customer_phone: customerPhone, p_items: items,
   });
@@ -54,27 +88,37 @@ async function createPayment(req: Request) {
     customer_details: { first_name: customerName, phone: customerPhone },
     callbacks: { finish: Deno.env.get("STORE_FINISH_URL") || "https://toko.bangnet.store/?payment=finish" },
   };
-  const response = await fetch(midtransBase + "/snap/v1/transactions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json", "Accept": "application/json",
-      "Authorization": "Basic " + btoa(serverKey + ":"),
-    },
-    body: JSON.stringify(payload),
-  });
-  const payment = await response.json();
-  if (!response.ok || !payment.token || !payment.redirect_url) {
-    await db.rpc("store_release_order_stock", { p_order_id: order.id });
-    await db.from("store_orders").update({
-      status: "failed", payment_status: "create_failed", updated_at: new Date().toISOString(),
-    }).eq("id", order.id);
-    return reply({ error: payment.error_messages?.join(", ") || "Midtrans gagal membuat pembayaran." }, 502);
+
+  let failureReason = "";
+  try {
+    const response = await fetch(midtransBase + "/snap/v1/transactions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json", "Accept": "application/json",
+        "Authorization": "Basic " + btoa(serverKey + ":"),
+      },
+      body: JSON.stringify(payload),
+    });
+    const payment = await response.json().catch(() => ({}));
+    if (response.ok && payment.token && payment.redirect_url) {
+      await db.from("store_orders").update({
+        midtrans_token: payment.token, payment_url: payment.redirect_url,
+        payment_status: "pending", updated_at: new Date().toISOString(),
+      }).eq("id", order.id);
+      return reply({ order_code: order.order_code, total_amount: order.total_amount, token: payment.token, redirect_url: payment.redirect_url });
+    }
+    failureReason = payment.error_messages?.join(", ") || "Midtrans gagal membuat pembayaran.";
+  } catch (error) {
+    console.error("Midtrans request failed; switching to manual QRIS", error);
+    failureReason = "Koneksi ke Midtrans sedang bermasalah.";
   }
+
+  await db.rpc("store_release_order_stock", { p_order_id: order.id });
   await db.from("store_orders").update({
-    midtrans_token: payment.token, payment_url: payment.redirect_url,
-    payment_status: "pending", updated_at: new Date().toISOString(),
+    status: "failed", payment_status: "create_failed", updated_at: new Date().toISOString(),
   }).eq("id", order.id);
-  return reply({ order_code: order.order_code, total_amount: order.total_amount, token: payment.token, redirect_url: payment.redirect_url });
+
+  return await createManualQrisOrder(customerName, customerPhone, items, failureReason);
 }
 
 async function notification(req: Request) {
