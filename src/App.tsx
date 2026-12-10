@@ -54,7 +54,7 @@ export default function App(){
     const blob:Blob|null=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));
     if(!blob) return file;
     if(blob.size<=targetBytes||attempt===7){
-     const base=file.name.replace(/\\.[^.]+$/,"")||"bukti-pembayaran";
+     const base=file.name.split(".").slice(0,-1).join(".")||"bukti-pembayaran";
      return new File([blob],base+".jpg",{type:"image/jpeg",lastModified:Date.now()});
     }
     if(quality>0.55)quality-=0.08;
