@@ -68,7 +68,7 @@ export default function App(){
    }else{
     const {data,error}=await db.auth.signInWithPassword({email:normalizedEmail,password:authPassword});
     if(error){setMessage("Login gagal: "+error.message);return;}
-    setUser(data.user);setName(String(data.user.user_metadata?.full_name||""));setPhone(String(data.user.user_metadata?.phone||""));setMessage("Berhasil login.");
+    setUser(data.user);setName(String(data.user.user_metadata?.full_name||""));setPhone(String(data.user.user_metadata?.phone||""));setAccountOpen(false);setMessage("Berhasil login.");void loadCustomerOrders();
    }
   }catch(error){
    setMessage(error instanceof Error?"Terjadi kendala: "+error.message:"Koneksi bermasalah. Periksa internet lalu coba lagi.");
