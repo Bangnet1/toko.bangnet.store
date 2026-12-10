@@ -280,3 +280,29 @@ html.light-mode main>section.relative.overflow-hidden .text-xs.text-slate-400{
 @keyframes orderRgbFlow{0%{background-position:0% 50%;filter:hue-rotate(0deg)}100%{background-position:300% 50%;filter:hue-rotate(35deg)}}
 @media(prefers-reduced-motion:reduce){.order-progress-rgb{animation:none;transition:none}}
 @media(max-width:480px){.order-progress-track{top:21px;height:4px}.order-progress-node{width:44px;height:44px}.order-progress-rgb{box-shadow:none}}
+
+
+/* High-contrast light theme: storefront sections outside main, including hero and catalog */
+html.light-mode body{color:#17233b!important}
+html.light-mode body section{color:#17233b}
+html.light-mode body section :is(.text-slate-100,.text-slate-200,.text-slate-300,.text-slate-400,.text-slate-500){color:#475569!important}
+html.light-mode body section :is(.text-teal-200,.text-teal-300,.text-cyan-300){color:#087f75!important}
+html.light-mode body section :is(.text-amber-200,.text-amber-300){color:#9a6700!important}
+html.light-mode body section :is(.text-violet-200,.text-violet-300){color:#6240c8!important}
+html.light-mode body section .gradient-text{background:linear-gradient(100deg,#17233b 5%,#6240c8 55%,#087f75 100%);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+html.light-mode body section .promo-banner{background:linear-gradient(110deg,#e9e5ff 0%,#ffffff 52%,#d9f7f1 100%)!important;border-color:#d9d5f4!important;color:#17233b!important}
+html.light-mode body section .promo-banner p{color:#475569!important}
+html.light-mode body section .featured-product-card,
+html.light-mode body section .store-product-card{background:#ffffff!important;border-color:#dbe3ef!important;color:#17233b!important;box-shadow:0 5px 18px rgba(30,41,59,.06)}
+html.light-mode body section .featured-product-card:hover,
+html.light-mode body section .store-product-card:hover{border-color:#a5b4fc!important;box-shadow:0 10px 24px rgba(79,70,229,.10)}
+html.light-mode body section .store-product-card .product-art{background:linear-gradient(135deg,#eef2ff,#f8fafc)!important}
+html.light-mode body section .glass{background:rgba(255,255,255,.94)!important;border-color:#dbe3ef!important;color:#17233b!important}
+html.light-mode body section [class*="bg-white/["],
+html.light-mode body section [class*="bg-white/0"],
+html.light-mode body section [class*="bg-black/"]{background-color:#f1f5f9!important}
+html.light-mode body section [class*="border-white/"]{border-color:#dbe3ef!important}
+html.light-mode body section button:not([class*="bg-gradient"]):not([class*="bg-violet-"]):not([class*="bg-indigo-"]){color:#26364f}
+html.light-mode body section a[class*="text-violet-"]{color:#6240c8!important}
+html.light-mode body section .hero-grid{opacity:.28}
+html.light-mode body section .hero-orb{opacity:.35}
