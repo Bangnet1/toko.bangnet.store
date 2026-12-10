@@ -205,3 +205,30 @@ html.light-mode main>section.relative.overflow-hidden .text-xs.text-slate-400{
  html.light-mode main>section.relative.overflow-hidden{background:linear-gradient(160deg,#eaf5ff,#f8f9ff 62%,#f3efff)!important}
  html.light-mode main>section.relative.overflow-hidden .glass{padding:16px!important}
 }
+
+
+/* Mobile usability: natural page scrolling and in-flow WhatsApp support */
+@media(max-width:767px){
+ html,body{height:auto!important;min-height:100%;overflow-y:auto!important;overscroll-behavior-y:auto!important;touch-action:pan-y}
+ #root{height:auto!important;min-height:100vh;overflow-y:visible!important;overscroll-behavior-y:auto!important}
+ #root>.min-h-screen{height:auto!important;min-height:100vh;overflow-y:visible!important;overflow-x:clip!important;padding-top:64px}
+ body,#root,#root>.min-h-screen{touch-action:pan-y}
+ header{position:fixed!important;top:0!important;left:0!important;right:0!important}
+ section{overflow-y:visible!important;overscroll-behavior:contain}
+ section.relative.overflow-hidden>.relative.mx-auto{padding-top:30px!important;padding-bottom:34px!important;gap:24px!important}
+ section.relative.overflow-hidden h1{font-size:clamp(2rem,8.5vw,2.65rem)!important;line-height:1.13!important}
+ section.relative.overflow-hidden .glass{border-radius:22px!important}
+ #produk{scroll-margin-top:76px;padding-top:28px!important}
+ #produk .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .whatsapp-support{position:relative!important;inset:auto!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;display:flex!important;justify-content:flex-end;align-items:center;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:12px 16px 22px!important;z-index:2!important}
+ .whatsapp-support>div:first-child{display:none!important}
+ .whatsapp-support>a{position:relative!important;width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important}
+ .whatsapp-support>a svg{width:30px!important;height:30px!important}
+ footer{padding-bottom:18px!important}
+}
+@media(max-width:380px){
+ #root>.min-h-screen{padding-top:60px}
+ header>div{padding-left:9px!important;padding-right:9px!important}
+ section.relative.overflow-hidden>.relative.mx-auto{padding-left:14px!important;padding-right:14px!important}
+ #produk .grid{gap:8px!important}
+}
