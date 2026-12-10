@@ -38,3 +38,20 @@ html.light-mode main .glass{background:rgba(255,255,255,.92)!important;border-co
 html.light-mode main .gradient-text{background:linear-gradient(100deg,#17233b 5%,#6d4ce6 55%,#0f9f91 100%);-webkit-background-clip:text;background-clip:text;color:transparent!important}
 html.light-mode main button[class*="bg-violet-"],html.light-mode main button[class*="bg-cyan-"],html.light-mode main a[class*="bg-violet-"]{color:#fff!important}
 html.light-mode .modal-backdrop{background:rgba(15,23,42,.48)!important}
+
+
+/* Desktop layout alignment and floating support placement */
+@media (min-width:1024px){
+  html,body,#root{width:100%;max-width:100%;overflow-x:hidden}
+  body{min-width:320px}
+  #root>.min-h-screen{width:100%;max-width:100%;margin-inline:auto}
+  main{width:100%;max-width:100%;margin-inline:auto}
+  main>section{width:100%;max-width:100%;margin-inline:auto}
+  main>section>.mx-auto{width:min(100% - 48px,1280px);max-width:1280px;margin-inline:auto}
+  header>.mx-auto,header>div>.mx-auto{width:min(100% - 48px,1280px);max-width:1280px;margin-inline:auto}
+  footer{width:100%;max-width:100%}
+  #root .group.relative.fixed.bottom-5.right-5{position:fixed!important;left:auto!important;right:28px!important;bottom:28px!important;z-index:95!important}
+}
+@media (min-width:1440px){
+  main>section>.mx-auto,header>.mx-auto,header>div>.mx-auto{width:min(100% - 80px,1320px);max-width:1320px}
+}
