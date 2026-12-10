@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from "react";
 import QRCode from "qrcode";
 import {QRIS_PAYLOAD} from "./qris";
 import {createClient,type User} from "@supabase/supabase-js";
-import {Zap,Search,ShoppingCart,Plus,Minus,X,ShieldCheck,Package,ArrowRight,LockKeyhole,ClipboardList,Boxes,LogOut,RefreshCw,MessageCircle,Eye,EyeOff,Menu,Wallet,History,UserCircle,ChevronDown,Sun,Moon,Clock3,Truck,Check} from "lucide-react";
+import {Zap,Search,ShoppingCart,Plus,Minus,X,ShieldCheck,Package,ArrowRight,LockKeyhole,ClipboardList,Boxes,LogOut,RefreshCw,MessageCircle,Eye,EyeOff,Menu,Wallet,History,UserCircle,ChevronDown,Sun,Moon,Clock3,Truck,Check,Copy} from "lucide-react";
 const url=import.meta.env.VITE_SUPABASE_URL as string|undefined;
 const key=import.meta.env.VITE_SUPABASE_ANON_KEY as string|undefined;
 const db=url&&key?createClient(url,key):null;
