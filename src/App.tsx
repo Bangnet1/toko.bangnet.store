@@ -130,9 +130,6 @@ export default function App(){
       <div className="text-left sm:text-right"><div className="text-xs text-slate-400">Total</div><div className="mt-1 text-2xl font-extrabold text-blue-400">{rupiah(Number(trackingOrder.total_amount))}</div><div className="mt-1 text-xs text-slate-400">Status: <b className="text-white">{({pending:"Menunggu pembayaran",paid:"Selesai",failed:"Gagal",expired:"Kedaluwarsa",cancelled:"Dibatalkan",refunded:"Dikembalikan"} as Record<string,string>)[trackingOrder.status]||trackingOrder.status}</b></div>
       </div>
      </div>
-     <div className="mt-8 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2 sm:gap-4">
-      {#ignore}
-     </div>
      <div className="mt-8 flex items-center justify-between gap-2">
       {([{label:"Menunggu pembayaran",icon:"◷",done:true},{label:"Diproses",icon:"♧",done:["paid","processing","completed"].includes(trackingOrder.status)},{label:"Selesai",icon:"✓",done:["completed","fulfilled"].includes(trackingOrder.status)}]).map((step:any,i:number)=><div key={step.label} className="flex flex-1 flex-col items-center text-center"><div className={`flex h-12 w-12 items-center justify-center rounded-full text-xl font-bold ${step.done?"bg-emerald-500 text-white":"bg-slate-700 text-slate-300"}`}>{step.icon}</div><span className={`mt-3 text-[11px] font-bold sm:text-sm ${step.done?"text-emerald-300":"text-slate-400"}`}>{step.label}</span></div>)}
      </div>
