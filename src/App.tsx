@@ -13,7 +13,7 @@ const rupiah=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currenc
 const orderFullyDelivered=(order:any)=>{const items=Array.isArray(order?.items)?order.items:[];const fulfillments=Array.isArray(order?.fulfillments)?order.fulfillments:[];return items.length>0&&items.every((item:any)=>fulfillments.some((f:any)=>String(f.product_name||"").trim()===String(item.name||item.product_name||"").trim()));};
 const renderDeliveryData=(value:unknown)=>{
  const text=String(value??"");
- return text.split(/(\\s+)/g).map((part,i)=>{
+ return text.split(/(\s+)/g).map((part,i)=>{
   if(!/^https?:/i.test(part))return <span key={i} className="whitespace-pre-wrap">{part}</span>;
   const clean=part.replace(/[),.!?;]+$/,"");
   const suffix=part.slice(clean.length);
