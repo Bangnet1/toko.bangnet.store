@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
     const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
     const ipHash = Array.from(new Uint8Array(hash))
       .map((x) => x.toString(16).padStart(2, "0")).join("");
-    const { data: allowed, error: rateError } = await db.rpc(
+    const { data: rateLimitAllowed, error: rateError } = await db.rpc(
       "store_check_tracking_rate_limit",
       { p_ip_hash: ipHash },
     );
@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
       console.error("payment proof rate limit check failed", rateError);
       return reply({ error: "Layanan unggah bukti sedang tidak tersedia." }, 503);
     }
-    if (!allowed) {
+    if (!rateLimitAllowed) {
       return reply({ error: "Terlalu banyak percobaan. Silakan coba kembali dalam 15 menit." }, 429);
     }
 
@@ -69,8 +69,8 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Lengkapi kode pesanan, nomor WhatsApp, dan bukti pembayaran." }, 400);
     }
 
-    const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
-    if (!allowed.includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) {
+    const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+    if (!allowedMimeTypes.includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) {
       return reply({ error: "File harus JPG, PNG, WEBP, atau PDF dengan ukuran maksimal 5 MB." }, 400);
     }
 
