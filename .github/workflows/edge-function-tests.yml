@@ -28,3 +28,9 @@ jobs:
           deno-version: v2.x
       - name: Run shared file-signature tests
         run: deno test --no-check supabase/functions/_shared/file-signature.test.ts
+
+      - name: Type-check security-sensitive Edge Functions
+        run: |
+          deno check supabase/functions/store-order-status/index.ts
+          deno check supabase/functions/store-upload-payment-proof/index.ts
+          deno check supabase/functions/midtrans/index.ts
