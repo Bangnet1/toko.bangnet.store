@@ -620,3 +620,26 @@ html:not(.light-mode) .account-modal-panel button[class*="border-slate-200"]:hov
 html.light-mode .account-modal-panel .auth-field{background:#f8fafc!important;border-color:#cbd5e1!important}
 html.light-mode .account-modal-panel .auth-field>input{background:transparent!important;color:#17243b!important}
 html.light-mode .account-modal-panel .auth-field>input::placeholder{color:#94a3b8!important}
+
+
+/* Auth form: eliminate white autofill/input seams and show selected tab clearly */
+.account-modal-panel .auth-field{background:#1a2942!important;border:1px solid #3a4d6c!important;border-radius:18px!important;min-height:58px}
+.account-modal-panel .auth-field>input,
+.account-modal-panel input.auth-input{background:transparent!important;background-color:transparent!important;color:#f8fafc!important;border:0!important;outline:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none}
+.account-modal-panel .auth-field>input:-webkit-autofill,
+.account-modal-panel .auth-field>input:-webkit-autofill:hover,
+.account-modal-panel .auth-field>input:-webkit-autofill:focus,
+.account-modal-panel input:-webkit-autofill,
+.account-modal-panel input:-webkit-autofill:hover,
+.account-modal-panel input:-webkit-autofill:focus{-webkit-text-fill-color:#f8fafc!important;-webkit-box-shadow:0 0 0 1000px #1a2942 inset!important;box-shadow:0 0 0 1000px #1a2942 inset!important;caret-color:#f8fafc!important;border:0!important}
+.account-modal-panel .auth-field>span{color:#aebbd0!important}
+.account-modal-panel .auth-tab-active{background:#2563eb!important;color:#fff!important;box-shadow:0 5px 16px rgba(37,99,235,.3)!important}
+.account-modal-panel .auth-tab-inactive{background:transparent!important;color:#aebbd0!important;box-shadow:none!important}
+.account-modal-panel .auth-tab-inactive:hover{background:#293b59!important;color:#fff!important}
+html.light-mode .account-modal-panel .auth-field{background:#f8fafc!important;border-color:#cbd5e1!important}
+html.light-mode .account-modal-panel .auth-field>input,
+html.light-mode .account-modal-panel input.auth-input{color:#17243b!important}
+html.light-mode .account-modal-panel .auth-field>input:-webkit-autofill,
+html.light-mode .account-modal-panel input:-webkit-autofill{-webkit-text-fill-color:#17243b!important;-webkit-box-shadow:0 0 0 1000px #f8fafc inset!important;box-shadow:0 0 0 1000px #f8fafc inset!important;caret-color:#17243b!important}
+html.light-mode .account-modal-panel .auth-tab-active{background:#2563eb!important;color:#fff!important}
+html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!important;color:#64748b!important}
