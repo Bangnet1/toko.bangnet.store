@@ -1,16 +1,16 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { canDiscloseDeliveryData } from "../_shared/order-status-access.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const reply = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { ...cors, "Content-Type": "application/json" },
-  });
+const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+  status,
+  headers: { ...cors, "Content-Type": "application/json" },
+});
 const digits = (value: string) => value.replace(/\D/g, "");
 
 Deno.serve(async (req: Request) => {
@@ -52,9 +52,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Prepare the client IP hash, but consume an attempt only when a lookup
-    // fails. Valid tracking pages poll periodically and must not rate-limit
-    // themselves during normal order-status refreshes.
     const ip = req.headers.get("cf-connecting-ip") ||
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
@@ -80,6 +77,7 @@ Deno.serve(async (req: Request) => {
       if (!allowed) return reply({ error: "Terlalu banyak percobaan. Silakan coba lagi dalam 15 menit." }, 429);
       return reply({ error: "Pesanan tidak ditemukan. Periksa kembali kode pesanan dan nomor WhatsApp." }, 404);
     }
+
     if (order.customer_user_id && order.customer_user_id !== authenticatedUserId) {
       const { data: allowed, error: rateError } = await db.rpc(
         "store_check_tracking_rate_limit",
@@ -93,6 +91,7 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Pesanan ini hanya dapat dilihat melalui akun pelanggan yang membuatnya." }, 403);
     }
 
+    const revealDeliveryData = canDiscloseDeliveryData(order, authenticatedUserId);
     const { data: fulfillments, error: fulfillmentError } = await db.from("store_fulfillments")
       .select("item_index,product_name,quantity,duration_days,delivery_type,delivery_data,notes,start_at,expires_at,delivered_at")
       .eq("order_id", order.id).order("delivered_at", { ascending: false });
@@ -100,6 +99,14 @@ Deno.serve(async (req: Request) => {
       console.error("fulfillment lookup failed", fulfillmentError);
       return reply({ error: "Data pengiriman belum dapat dimuat." }, 500);
     }
+
+    const safeFulfillments = (fulfillments || []).map((fulfillment) => ({
+      ...fulfillment,
+      // Never expose codes, account credentials, or operator notes for
+      // legacy orders that are not linked to the verified customer account.
+      delivery_data: revealDeliveryData ? fulfillment.delivery_data : null,
+      notes: revealDeliveryData ? fulfillment.notes : null,
+    }));
 
     return reply({
       order: {
@@ -116,7 +123,7 @@ Deno.serve(async (req: Request) => {
         updated_at: order.updated_at,
         paid_at: order.paid_at,
         payment_url: order.status === "pending" ? order.payment_url : null,
-        fulfillments: fulfillments || [],
+        fulfillments: safeFulfillments,
       },
     });
   } catch (error) {
