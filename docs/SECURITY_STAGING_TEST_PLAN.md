@@ -21,7 +21,7 @@ This plan is for an isolated staging environment only. Do not run destructive, p
 5. Call the checkout Edge Function without a bearer token; expect HTTP 401 and no order creation.
 6. Call it with an invalid/expired token; expect HTTP 401 and no order creation.
 7. Call it with a valid staging user token; confirm the created order is linked to that authenticated user, not a caller-supplied user ID.
-8. Confirm the storefront offers manual QRIS only; do not initiate a real Midtrans transaction.
+8. Confirm the storefront offers manual QRIS only. **Midtrans integration/callback tests are intentionally skipped for this pass at the user's request**; record as DEFERRED, not PASS. Do not initiate a real Midtrans transaction.
 
 ## Order tracking authorization
 
@@ -29,8 +29,8 @@ This plan is for an isolated staging environment only. Do not run destructive, p
 2. A different signed-in account cannot track that linked order, even with the correct order code and phone; expect HTTP 403.
 3. An anonymous request cannot track a linked order.
 4. A legacy staging order with no customer_user_id can still be tracked using its historical order-code + phone flow.
-5. Repeated failed lookups are rate-limited; successful tracking refreshes do not increment the failed-lookup counter.
-6. Confirm normal 10-second tracking refresh does not lock out the customer.
+5. Every anonymous tracking request, including successful lookups, consumes the anonymous IP rate-limit budget; verify the configured threshold and expected 429 behavior in isolated staging.
+6. A verified authenticated owner is not subject to the anonymous IP budget. Confirm normal 10-second authenticated tracking refreshes remain usable.
 
 ## Payment-proof upload
 
@@ -149,3 +149,8 @@ The anonymous callable RPC inventory contains 16 total public functions in the s
 ### Current release posture
 
 Treat production database ACL hardening as a release blocker. Keep the security PR unmerged and production unchanged until a complete least-privilege matrix is reviewed, tested in an approved isolated environment, and accompanied by a forward/rollback plan. This report records findings only; it is not an executable migration.
+
+
+## User-directed Midtrans test deferral — 2026-12-11
+
+Midtrans integration and notification-callback testing are out of scope for this pass. No provider transaction or callback test was run. This is not a pass or evidence of callback compatibility. If Midtrans is re-enabled or its callback code is changed, schedule isolated tests for create-payment authentication and signed notification verification before release.
