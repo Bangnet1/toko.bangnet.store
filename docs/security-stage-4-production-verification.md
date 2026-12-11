@@ -79,7 +79,7 @@ The branch is 64 commits ahead of `main` and has no behind commits at the time o
 5. Request explicit approval before any production deployment, migration application, or Auth configuration change.
 
 ## CI status
-The last confirmed successful GitHub Actions runs were on commit `50a54a8938f7c9ab2fa9fae275317ee19dcc5edf` (Edge Function tests and storefront build). No workflow run was returned for the later function change commit `34d6cfd4daf67b74e330518dd543156fcf092cfe` or the current documentation-only commits. Therefore the current head has not yet been proven by CI. Do not label the latest changes as test-passing until new runs complete successfully.
+The latest code-bearing branch commit (including the order-status rate-limit change and removal of the duplicate migration version) was validated by GitHub Actions: Edge Function Unit Tests run `48767335705` completed successfully, including shared helper tests and type-checks for the three security-sensitive Edge Functions; Build Bangnet Store run `48767335717` completed successfully, including `npm run build`. The subsequent head commit changes documentation only. These CI results do not validate production behavior or authorize deployment.
 
 ## Production safety
 This audit was read-only. No production DDL/DML/ACL changes, migration applications, Edge Function deployments, Auth setting changes, PR merge, or customer/order/stock changes were performed.
