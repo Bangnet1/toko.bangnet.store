@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { readBearerAccessToken } from "../_shared/checkout-auth.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -61,13 +62,9 @@ async function createManualQrisOrder(customerName: string, customerPhone: string
 
 async function createPayment(req: Request) {
   // Checkout is account-only. Never trust a user ID supplied in the request body.
-  const authorization = req.headers.get("authorization") || "";
-  if (!authorization.toLowerCase().startsWith("bearer ")) {
-    return reply({ error: "Silakan login atau daftar akun sebelum checkout." }, 401);
-  }
-  const accessToken = authorization.slice(7).trim();
+  const accessToken = readBearerAccessToken(req.headers.get("authorization"));
   if (!accessToken) {
-    return reply({ error: "Sesi login tidak valid. Silakan masuk kembali sebelum checkout." }, 401);
+    return reply({ error: "Silakan login atau daftar akun sebelum checkout." }, 401);
   }
   const { data: authData, error: authError } = await db.auth.getUser(accessToken);
   if (authError || !authData.user) {
