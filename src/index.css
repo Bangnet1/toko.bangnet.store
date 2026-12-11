@@ -444,3 +444,55 @@ html.light-mode body section .store-product-card .product-art .text-emerald-300{
   touch-action:pan-y;
  }
 }
+
+
+/* Christmas & New Year seasonal accents — confined to the homepage hero */
+.holiday-hero{
+ isolation:isolate;
+ background:
+  radial-gradient(ellipse at 12% 5%,rgba(190,45,65,.13),transparent 38%),
+  radial-gradient(ellipse at 88% 90%,rgba(16,145,91,.14),transparent 42%);
+}
+.holiday-hero::before{
+ content:"";
+ position:absolute;inset:0;pointer-events:none;z-index:1;opacity:.22;
+ background:linear-gradient(115deg,transparent 15%,rgba(245,190,75,.08) 50%,transparent 82%);
+}
+.holiday-decor{z-index:2;pointer-events:none}
+.holiday-float{position:absolute;display:block;user-select:none;pointer-events:none;will-change:transform}
+.holiday-star{color:#f8d477;text-shadow:0 0 18px rgba(248,212,119,.55);animation:holidayTwinkle 3.2s ease-in-out infinite}
+.holiday-star-one{top:12%;left:48%;font-size:30px}
+.holiday-star-two{top:66%;left:4%;font-size:23px;animation-delay:1.2s}
+.holiday-bauble{width:15px;height:15px;border-radius:50%;font-size:0;background:radial-gradient(circle at 35% 30%,#fff1bf,#d9a441 48%,#8c5620);box-shadow:0 0 0 5px rgba(217,164,65,.12),0 0 20px rgba(217,164,65,.24);animation:holidaySway 4.5s ease-in-out infinite}
+.holiday-bauble-one{top:8%;right:12%}
+.holiday-bauble-two{top:34%;right:4%;width:11px;height:11px;background:radial-gradient(circle at 35% 30%,#ffd5d9,#c83d54 55%,#762033);animation-delay:1s}
+.holiday-gift{font-size:clamp(25px,3vw,39px);filter:drop-shadow(0 8px 14px rgba(0,0,0,.25));animation:holidayBob 4.2s ease-in-out infinite}
+.holiday-gift-one{right:4%;bottom:11%}
+.holiday-tree{font-size:clamp(28px,3vw,42px);filter:drop-shadow(0 8px 14px rgba(0,0,0,.25));animation:holidayBob 5s ease-in-out infinite reverse}
+.holiday-tree-one{left:43%;bottom:9%}
+.holiday-snow{color:rgba(224,240,255,.78);font-size:19px;text-shadow:0 0 12px rgba(190,225,255,.6);animation:holidaySnow 8s linear infinite}
+.holiday-snow-one{left:13%;top:-8%;animation-delay:-1s}
+.holiday-snow-two{left:38%;top:-12%;animation-delay:-4s;font-size:14px}
+.holiday-snow-three{left:63%;top:-10%;animation-delay:-6s;font-size:17px}
+.holiday-snow-four{right:17%;top:-9%;animation-delay:-2.5s;font-size:23px}
+.holiday-snow-five{right:4%;top:-14%;animation-delay:-5s;font-size:13px}
+.holiday-greeting{position:relative;z-index:3;box-shadow:0 5px 24px rgba(190,45,65,.08)}
+.holiday-twinkle{color:#f8d477;animation:holidayTwinkle 1.8s ease-in-out infinite}
+@keyframes holidayTwinkle{0%,100%{opacity:.55;transform:scale(.86) rotate(-8deg)}50%{opacity:1;transform:scale(1.16) rotate(12deg)}}
+@keyframes holidaySway{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(12px) rotate(9deg)}}
+@keyframes holidayBob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-13px) rotate(4deg)}}
+@keyframes holidaySnow{0%{transform:translate3d(0,-10vh,0) rotate(0);opacity:0}12%{opacity:.8}88%{opacity:.65}100%{transform:translate3d(24px,112vh,0) rotate(260deg);opacity:0}}
+@media(max-width:767px){
+ .holiday-star-one{left:82%;top:7%;font-size:22px}
+ .holiday-star-two{left:2%;top:75%;font-size:17px}
+ .holiday-bauble-one{right:8%;top:16%;width:10px;height:10px}
+ .holiday-bauble-two{right:3%;top:46%;width:8px;height:8px}
+ .holiday-gift-one{right:3%;bottom:7%;font-size:25px}
+ .holiday-tree-one{left:auto;right:14%;bottom:3%;font-size:27px}
+ .holiday-snow-three{left:55%}
+ .holiday-snow-four{right:28%}
+ .holiday-greeting{max-width:100%;font-size:9px;letter-spacing:.025em}
+}
+@media(prefers-reduced-motion:reduce){
+ .holiday-float,.holiday-twinkle{animation:none!important}
+}
