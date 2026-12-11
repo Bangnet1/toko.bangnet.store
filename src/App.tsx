@@ -181,6 +181,8 @@ export default function App(){
   const {data,error}=await db.functions.invoke("store-order-status",{body:{order_code:code,customer_phone:phoneValue}});
   setTrackingBusy(false);
   if(error||!data?.order){setMessage(data?.error||error?.message||"Detail pesanan belum dapat dimuat. Silakan tekan Refresh.");return;}
+  const savedOrderPhone=String(data.order.customer_phone||phoneValue||"");
+  if(savedOrderPhone){setTrackingPhone(savedOrderPhone);setPhone(savedOrderPhone);sessionStorage.setItem("bangnet_last_phone",savedOrderPhone);}
   setTrackingOrder(data.order);
  }
  function openHistory(){setHeaderMenu(false);setProfileMenu(false);setTrackingOpen(false);setHistoryOpen(true);if(user)void loadCustomerOrders();}
