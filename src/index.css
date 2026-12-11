@@ -580,3 +580,43 @@ html:not(.light-mode) .account-modal-panel input{background:#1b2940!important;co
 html:not(.light-mode) .account-modal-panel input::placeholder{color:#94a3b8!important}
 html:not(.light-mode) .account-modal-panel button[class*="bg-[#142957]"]{background:#2563eb!important;color:#fff!important}
 html:not(.light-mode) .account-modal-panel button[class*="border-slate-200"]{border-color:#3b4d69!important}
+
+
+/* Final account modal layout correction */
+.account-modal-panel{width:min(560px,100%);max-height:calc(100dvh - 32px);overflow-x:hidden!important;overscroll-behavior:contain}
+.account-modal-panel *{min-width:0}
+.account-modal-panel .auth-field{display:flex;align-items:center;gap:12px;min-width:0;width:100%;overflow:hidden}
+.account-modal-panel .auth-field>input{display:block;flex:1 1 0%;width:0!important;min-width:0!important;max-width:100%;padding-left:0;padding-right:0;background:transparent!important;border:0!important;box-shadow:none!important;color:inherit}
+.account-modal-panel .auth-field>span{flex:0 0 auto}
+.account-modal-panel .auth-field>button{flex:0 0 auto}
+.account-modal-panel button{min-width:0}
+.account-modal-panel p{overflow-wrap:anywhere}
+@media(max-width:640px){
+ .modal-backdrop{padding:12px!important}
+ .account-modal-panel{max-height:calc(100dvh - 24px)!important;border-radius:22px!important}
+ .account-modal-panel>div:first-child{gap:10px!important;padding:18px 16px 8px!important}
+ .account-modal-panel>div:first-child>div:first-child{gap:12px!important;min-width:0}
+ .account-modal-panel>div:first-child img{width:56px;height:56px}
+ .account-modal-panel>div:nth-child(2){padding:14px 16px 20px!important}
+ .account-modal-panel .auth-field{min-height:56px;padding-left:12px!important;padding-right:12px!important}
+ .account-modal-panel .auth-field>input{font-size:16px!important;line-height:1.4}
+ .account-modal-panel label{display:block;min-width:0}
+ .account-modal-panel button{overflow-wrap:anywhere}
+}
+html:not(.light-mode) .account-modal-panel{background:linear-gradient(155deg,#111c33 0%,#0c1528 100%)!important;color:#f1f5fb!important;border:1px solid #34445f!important;box-shadow:0 24px 80px rgba(0,0,0,.58)!important}
+html:not(.light-mode) .account-modal-panel h2,
+html:not(.light-mode) .account-modal-panel label{color:#f1f5fb!important}
+html:not(.light-mode) .account-modal-panel p,
+html:not(.light-mode) .account-modal-panel span{color:#aebbd0}
+html:not(.light-mode) .account-modal-panel .auth-field{background:#1a2942!important;border-color:#3a4d6c!important}
+html:not(.light-mode) .account-modal-panel .auth-field>input{background:transparent!important;color:#f8fafc!important}
+html:not(.light-mode) .account-modal-panel .auth-field>input::placeholder{color:#8fa0ba!important;opacity:1}
+html:not(.light-mode) .account-modal-panel button[class*="bg-slate-100"],
+html:not(.light-mode) .account-modal-panel button[class*="bg-white"],
+html:not(.light-mode) .account-modal-panel div[class*="bg-slate-100"]{background:#202f49!important;color:#eaf0fb!important;border-color:#3a4d6c!important}
+html:not(.light-mode) .account-modal-panel button[class*="bg-[#142957]"]{background:linear-gradient(100deg,#2563eb,#4f46e5)!important;color:#fff!important}
+html:not(.light-mode) .account-modal-panel button[class*="border-slate-200"]{border-color:#3a4d6c!important}
+html:not(.light-mode) .account-modal-panel button[class*="border-slate-200"]:hover{background:#263854!important}
+html.light-mode .account-modal-panel .auth-field{background:#f8fafc!important;border-color:#cbd5e1!important}
+html.light-mode .account-modal-panel .auth-field>input{background:transparent!important;color:#17243b!important}
+html.light-mode .account-modal-panel .auth-field>input::placeholder{color:#94a3b8!important}
