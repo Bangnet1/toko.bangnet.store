@@ -63,12 +63,23 @@ Required remediation: enable after reviewing user sign-in impact and communicati
 ## Applied migration verification
 The live migration history does not include `202612110006_harden_public_api_privileges`. Therefore Stage 3's ACL migration has not been applied to production.
 
+## Release-blocking repository migration hazards
+A branch review found two migration-management hazards that must be resolved before any migration batch is proposed:
+
+1. The branch previously contained two different SQL files with the same version prefix `202612110006`. The redundant `202612110006_stage3_harden_storefront_grants.sql` was removed from the security branch; retain only `202612110006_harden_public_api_privileges.sql`. Confirm the final migration directory has unique version prefixes before using the CLI.
+2. The branch still contains `202612110005_retire_legacy_manager.sql`, which drops 24 legacy Manager tables and associated triggers/functions. This is destructive and unrelated to the current security fixes. It has NOT been applied or modified. Do not merge/apply this migration as part of the security release. It requires a separate, explicit decision and a separately reviewed data-retention/backup/rollback plan.
+
+The branch is 64 commits ahead of `main` and has no behind commits at the time of review. PR #1 remains open and draft. The PR includes multiple earlier changes as well as security changes; review the complete PR diff rather than assuming it contains only the latest Stage 4 work.
+
 ## Safe next sequence
 1. Run targeted unit tests for payment-proof ownership, bounded upload and signature checks, plus order-status delivery-data disclosure and anonymous rate-limit behavior.
 2. Verify Midtrans notification callback compatibility and authenticated QRIS checkout behavior.
 3. Review and approve the Stage 3 ACL migration separately.
 4. Run full tests, Edge Function type checks, and storefront build on the security branch.
 5. Request explicit approval before any production deployment, migration application, or Auth configuration change.
+
+## CI status
+The last confirmed successful GitHub Actions runs were on commit `50a54a8938f7c9ab2fa9fae275317ee19dcc5edf` (Edge Function tests and storefront build). No workflow run was returned for the later function change commit `34d6cfd4daf67b74e330518dd543156fcf092cfe` or the current documentation-only commits. Therefore the current head has not yet been proven by CI. Do not label the latest changes as test-passing until new runs complete successfully.
 
 ## Production safety
 This audit was read-only. No production DDL/DML/ACL changes, migration applications, Edge Function deployments, Auth setting changes, PR merge, or customer/order/stock changes were performed.
