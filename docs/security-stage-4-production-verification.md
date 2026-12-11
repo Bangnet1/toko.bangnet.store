@@ -88,3 +88,30 @@ This audit was read-only. No production DDL/DML/ACL changes, migration applicati
 ## User-directed test scope update — 2026-12-11
 
 Midtrans integration testing is intentionally deferred at the user's request. No Midtrans transaction, callback simulation, or provider-side action was performed. This is a skipped test, not a passing result. The current storefront checkout remains manual QRIS; keep Midtrans disabled for new checkouts. If Midtrans is reintroduced or the callback path is changed, test authenticated create-payment rejection/acceptance and signature-verified notifications in an isolated environment before release.
+
+## Full pull-request diff review — 2026-12-11
+
+A file-by-file review of all 25 changed paths in PR #1 was completed. The review covered the storefront checkout/auth changes, all three Edge Functions, shared authorization/upload helpers and tests, the CI workflow, documentation, and five SQL migrations.
+
+### Reviewed change groups
+
+- **Storefront (src/App.tsx):** checkout entry from the cart redirects signed-out customers to login/register; the checkout intent is retained through authentication; successful login resumes checkout. The active checkout UI and request payload use manual QRIS only. The visual storefront layout is not broadly redesigned by this patch.
+- **Edge Functions:** midtrans now requires a verified account for order creation and routes new orders to manual QRIS; store-upload-payment-proof requires a verified account, linked order ownership, a pending manual-QRIS order, bounded multipart input, file-signature validation, private storage, and conditional order update; store-order-status checks account ownership before disclosing fulfillment credentials and rate-limits anonymous requests, including successful lookups.
+- **Shared helpers/tests:** five focused test files cover bounded request bodies, Bearer token extraction, file signatures, delivery-data ownership, and payment-proof ownership.
+- **CI:** the workflow runs Deno shared-helper tests and type checks for the three security-sensitive Edge Functions. Current PR-head CI completed successfully for Edge Function Unit Tests and Build Bangnet Store.
+- **SQL migrations:** 002 hardens the legacy sales-statistics RPC; 003 hardens function search paths; 004 adds PDF MIME support to the private payment-proof bucket; 006 narrows public API grants. Migration 005 is a separate destructive legacy-Manager retirement and is not part of an acceptable security-only release.
+
+### Review findings / release boundaries
+
+1. The checkout path is account-gated at the cart's startCheckout() entry point as well as in the payment handler. The cart is retained while the customer signs in, and checkout resumes after authentication.
+2. The storefront no longer presents a Midtrans payment choice or Midtrans redirect path for new checkout. The server-side create-payment handler also routes new requests to manual QRIS even if a stale client sends a Midtrans payment-method value.
+3. **Midtrans notification/callback behavior was not integration-tested**, per user direction. It remains DEFERRED, not passed. Do not treat the callback path as certified for reactivation or for handling newly enabled Midtrans traffic.
+4. The order-status endpoint still permits limited phone/order-code tracking for legacy unlinked orders. It withholds delivery_data and internal notes for those orders. Account-linked orders require the matching authenticated account.
+5. The payment-proof upload migration adds PDF to the bucket's allowed MIME types only when the bucket row has a non-null allowlist. Verify the actual private bucket configuration in an isolated environment before applying it; the deployed production bucket currently accepts JPEG/PNG/WEBP and does not yet list PDF.
+6. Migration 003 alters the search paths of legacy Manager atomic RPCs, while migration 005 later drops those RPCs and the associated legacy Manager objects. This reinforces that migration 005 is not an incidental security migration: it is a separate application retirement and must be excluded from any security release unless separately approved.
+7. The SQL migrations are not approved for execution. Production migration-ledger/schema drift remains unresolved; do not apply these migrations to production or to a production-like staging database until the authoritative migration history is reconciled.
+8. The CI workflows are unit/type/build checks only. No browser end-to-end, isolated Supabase staging, Storage policy, payment-proof upload, order ownership, stock/fulfillment, or admin regression test has been run in this pass.
+
+### Conclusion
+
+The reviewed source changes are coherent with the stated security objectives at code-review level, and the current PR-head unit/type/build checks pass. This is **not** a production security sign-off. PR #1 remains draft and must not be merged as-is while the destructive migration, broad 71-commit scope, migration-history drift, and missing staging evidence remain unresolved. No production action was taken during this review.
