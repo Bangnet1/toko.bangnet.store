@@ -22,6 +22,41 @@ const db = createClient(supabaseUrl, serviceKey, {
 const normalizePhone = (value: string) =>
   value.replace(/\D/g, "").replace(/^62/, "0");
 
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_MULTIPART_BYTES = MAX_UPLOAD_BYTES + 256 * 1024;
+
+async function readBoundedMultipartRequest(req: Request): Promise<Request | null> {
+  const declaredLength = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_MULTIPART_BYTES) return null;
+  if (!req.body) return null;
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_MULTIPART_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new Request(req.url, { method: "POST", headers: req.headers, body });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
@@ -42,7 +77,7 @@ Deno.serve(async (req: Request) => {
     // Reuse the existing server-side IP limiter before accepting file bytes.
     const ip = req.headers.get("cf-connecting-ip") ||
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("payment-proof:" + ip));
     const ipHash = Array.from(new Uint8Array(hash))
       .map((x) => x.toString(16).padStart(2, "0")).join("");
     const { data: rateLimitAllowed, error: rateError } = await db.rpc(
@@ -57,7 +92,11 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Terlalu banyak percobaan. Silakan coba kembali dalam 15 menit." }, 429);
     }
 
-    const form = await req.formData();
+    const boundedRequest = await readBoundedMultipartRequest(req);
+    if (!boundedRequest) {
+      return reply({ error: "Ukuran request terlalu besar. Maksimal file bukti 5 MB." }, 413);
+    }
+    const form = await boundedRequest.formData();
     const orderCode = String(form.get("order_code") || "").trim().toUpperCase();
     const phone = String(form.get("customer_phone") || "");
     const file = form.get("file");
@@ -70,7 +109,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
-    if (!allowedMimeTypes.includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) {
+    if (!allowedMimeTypes.includes(file.type) || file.size < 1 || file.size > MAX_UPLOAD_BYTES) {
       return reply({ error: "File harus JPG, PNG, WEBP, atau PDF dengan ukuran maksimal 5 MB." }, 400);
     }
 
