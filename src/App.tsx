@@ -139,7 +139,7 @@ export default function App(){
  async function uploadPaymentProof(){
   if(!manualOrder||!paymentProofFile||!db)return;
   const customerPhone=String(manualOrder.customer_phone||phone||sessionStorage.getItem("bangnet_last_phone")||"");
-  if(customerPhone.replace(/\\D/g,"").length<8){
+  if(customerPhone.replace(/\D/g,"").length<8){
    setMessage("Nomor WhatsApp pesanan belum tersedia. Tutup pembayaran, muat ulang detail pesanan, lalu tekan Bayar Sekarang kembali.");
    return;
   }
