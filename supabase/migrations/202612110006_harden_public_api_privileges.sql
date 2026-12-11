@@ -38,6 +38,14 @@ alter function public.store_get_trending_categories()
 alter function public.store_get_trending_products()
   set search_path = pg_catalog, public, pg_temp;
 
+-- Anonymous clients no longer need sequence access for products/categories
+-- because their INSERT privileges have been removed. Keep the sales_orders
+-- sequence for the retained legacy anonymous INSERT path.
+revoke usage, select, update on sequence
+  public.products_id_seq,
+  public.product_categories_id_seq
+from anon;
+
 -- Fail the migration if its core least-privilege invariants are not met.
 do $$
 declare
