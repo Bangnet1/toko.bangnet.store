@@ -60,6 +60,21 @@ Record staging project/environment identifier (not secrets), tested commit SHA, 
 
 A read-only comparison on 2026-12-11 found that the live production function `public.store_create_order` has the signature `(text, text, jsonb, uuid)` with `p_customer_user_id` defaulting to NULL. Its live body also validates and snapshots `recipient_number`. The checked-in historical migration files `202612100001_storefront_orders_midtrans.sql` and `202612100003_product_variants.sql` define only the three-argument version and do not reproduce the current live body. This indicates migration-history/schema drift (or omitted historical migrations).
 
+### Migration ledger completeness finding
+
+A second read-only comparison found 40 applied migration entries in the production Supabase ledger, while the security branch currently contains only 7 SQL files under `supabase/migrations`. The repository's three earlier storefront migration files do not include the production changes that add/link customer accounts, remove the legacy RPC signature, add digital fulfillment, and add the manual payment-proof path. Those applied production migration versions are absent from the branch's checked-in migration directory.
+
+There is also a version/name mismatch for trending categories: production records version `20261211023459` (`trending_categories`), while the branch contains `202612110001_trending_categories.sql`. Do not assume these represent the same migration solely from their names.
+
+This is a release-blocking migration-history gap. The current branch migration directory is not a complete, reproducible representation of the production database. Do not use it to provision a production-like database, and do not blindly apply its older storefront migrations to any database containing production data.
+
+Required reconciliation before any staging migration:
+1. Obtain the authoritative SQL definitions for every applied production migration missing from the repository.
+2. Reconstruct and verify the exact current schema, function definitions, grants, RLS policies, triggers, and storage configuration against the live read-only snapshot.
+3. Decide whether to restore missing historical migrations in their original order or create a documented baseline plus forward-only migrations. Do not rewrite already-applied migration history.
+4. Test the reconstructed history on an explicitly approved isolated environment before proposing a production change.
+5. Review a rollback/forward-repair plan; do not assume every DDL or data transformation can be safely rolled back.
+
 Before staging migrations are applied, reconcile the complete migration history and current schema. Do not run the old three-argument definition over a staging schema intended to mirror production, and do not attempt to repair production from this finding. Keep production unchanged until the exact forward migration and rollback plan have been reviewed and separately approved.
 
 ## Explicit production gate
