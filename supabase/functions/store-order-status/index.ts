@@ -38,28 +38,36 @@ Deno.serve(async (req: Request) => {
       const token = authorization.slice(7).trim();
       if (token) {
         const { data: authData, error: authError } = await db.auth.getUser(token);
-        if (!authError && authData.user) authenticatedUserId = authData.user.id;
+        if (!authError && authData.user) {
+          authenticatedUserId = authData.user.id;
+        } else {
+          // Supabase clients may send the public anon key as a bearer token
+          // when no customer session exists. Do not silently downgrade any
+          // other invalid/expired bearer token to anonymous access.
+          const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+          if (!anonKey || token !== anonKey) {
+            return reply({ error: "Sesi login tidak valid. Silakan masuk kembali." }, 401);
+          }
+        }
       }
     }
 
-    // Keep anonymous order tracking for legacy orders, but rate-limit it by IP.
-    // Orders linked to a customer account are checked against that account below.
-    if (!authenticatedUserId) {
-      const ip = req.headers.get("cf-connecting-ip") ||
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
-      const ipHash = Array.from(new Uint8Array(hash))
-        .map((x) => x.toString(16).padStart(2, "0")).join("");
-      const { data: allowed, error: rateError } = await db.rpc(
-        "store_check_tracking_rate_limit",
-        { p_ip_hash: ipHash },
-      );
-      if (rateError) {
-        console.error("rate limit check failed", rateError);
-        return reply({ error: "Layanan pelacakan sedang tidak tersedia." }, 503);
-      }
-      if (!allowed) return reply({ error: "Terlalu banyak percobaan. Silakan coba lagi dalam 15 menit." }, 429);
+    // Apply the same IP-based limiter to signed-in and anonymous lookups.
+    // This protects legacy order-code + phone checks from high-volume guessing.
+    const ip = req.headers.get("cf-connecting-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const ipHash = Array.from(new Uint8Array(hash))
+      .map((x) => x.toString(16).padStart(2, "0")).join("");
+    const { data: allowed, error: rateError } = await db.rpc(
+      "store_check_tracking_rate_limit",
+      { p_ip_hash: ipHash },
+    );
+    if (rateError) {
+      console.error("rate limit check failed", rateError);
+      return reply({ error: "Layanan pelacakan sedang tidak tersedia." }, 503);
     }
+    if (!allowed) return reply({ error: "Terlalu banyak percobaan. Silakan coba lagi dalam 15 menit." }, 429);
 
     const { data: order, error } = await db.from("store_orders")
       .select("id,order_code,customer_name,customer_phone,customer_user_id,items,subtotal,total_amount,status,fulfillment_status,payment_type,payment_status,created_at,updated_at,paid_at,payment_url")
