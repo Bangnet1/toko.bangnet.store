@@ -79,7 +79,7 @@ The branch was 69 commits ahead of `main` and has no behind commits at the time 
 5. Request explicit approval before any production deployment, migration application, or Auth configuration change.
 
 ## CI status
-The latest code-bearing branch commit (including the order-status rate-limit change and removal of the duplicate migration version) was validated by GitHub Actions: Edge Function Unit Tests run `48767335705` completed successfully, including shared helper tests and type-checks for the three security-sensitive Edge Functions; Build Bangnet Store run `48767335717` completed successfully, including `npm run build`. The subsequent head commit changes documentation only. These CI results do not validate production behavior or authorize deployment.
+The earlier code-bearing commit was validated by GitHub Actions runs `48767335705` (Edge Function Unit Tests) and `48767335717` (Build Bangnet Store). A fresh CI run on the current PR head `27bfd8beb348f2fdbb65116ab7092ae23828590a` also completed successfully for both workflows: Edge Function Unit Tests and Build Bangnet Store. The storefront source confirms the Midtrans selector and redirect are absent from the active checkout UI; manual QRIS is the only checkout path. Midtrans integration/callback tests remain explicitly DEFERRED at the user's request and are not counted as passed. These CI results do not validate production behavior or authorize deployment.
 
 ## Production safety
 This audit was read-only. No production DDL/DML/ACL changes, migration applications, Edge Function deployments, Auth setting changes, PR merge, or customer/order/stock changes were performed.
