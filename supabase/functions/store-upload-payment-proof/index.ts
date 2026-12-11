@@ -19,7 +19,7 @@ const db = createClient(supabaseUrl, serviceKey, {
 });
 
 const normalizePhone = (value: string) =>
-  value.replace(/\\D/g, "").replace(/^62/, "0");
+  value.replace(/\D/g, "").replace(/^62/, "0");
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
