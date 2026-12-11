@@ -337,7 +337,7 @@ export default function App(){
  <section className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
   <div className="promo-banner grid gap-3 rounded-3xl border border-violet-300/15 bg-gradient-to-r from-violet-500/15 via-[#151c33] to-teal-300/10 p-5 sm:grid-cols-3 sm:p-7">
    <div className="sm:col-span-2"><span className="text-[10px] font-extrabold uppercase tracking-[.2em] text-teal-200">PROMO & PILIHAN DIGITAL</span><h2 className="mt-2 font-display text-2xl font-extrabold sm:text-3xl">Kebutuhan digital harian, satu tempat.</h2><p className="mt-2 max-w-xl text-sm leading-6 text-slate-400">Temukan paket internet, pulsa, voucher, dan aplikasi premium. Pilih produk, cek stok, lalu lanjutkan pembayaran dengan aman.</p></div>
-   <div className="flex items-center justify-start sm:justify-end"><a href="#produk" className="rounded-full bg-white px-5 py-3 text-xs font-extrabold text-slate-950">Lihat semua produk →</a></div>
+   <div className="flex items-center justify-start sm:justify-end"><a href="#produk" onClick={event=>{event.preventDefault();const target=document.getElementById("produk");if(!target)return;window.history.pushState({...((window.history.state&&typeof window.history.state==="object")?window.history.state:{}),bangnetAnchor:"produk"},"","#produk");window.requestAnimationFrame(()=>{const top=target.getBoundingClientRect().top+window.scrollY-112;window.scrollTo({top:Math.max(0,top),behavior:"smooth"});});}} className="rounded-full bg-white px-5 py-3 text-xs font-extrabold text-slate-950">Lihat semua produk →</a></div>
   </div>
  </section>
  <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 md:pb-14">
