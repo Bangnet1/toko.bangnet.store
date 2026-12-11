@@ -32,7 +32,7 @@ Deployed `store-order-status` version 6 has `verify_jwt=false`. It accepts an or
 
 Impact: digital delivery credentials can be disclosed to anyone who can obtain the matching order code and phone number. Authenticated users are not bound to the order they request.
 
-Branch remediation: the endpoint verifies any supplied customer Bearer token, checks `customer_user_id` for account-linked orders, and returns `delivery_data`/notes only to the verified owner. Legacy unlinked orders retain non-sensitive tracking but receive null delivery secrets. Failed lookups and ownership mismatches are rate-limited. Production still runs version 6; deployment remains pending explicit approval.
+Branch remediation: the endpoint verifies any supplied customer Bearer token, checks `customer_user_id` for account-linked orders, and returns `delivery_data`/notes only to the verified owner. Legacy unlinked orders retain non-sensitive tracking but receive null delivery secrets. All anonymous tracking requests are rate-limited, including successful lookups, so valid order-code/phone pairs cannot bypass the IP request budget. Production still runs version 6; deployment remains pending explicit approval.
 
 ### Medium — public database grants remain broader than required
 The live database still shows anonymous and authenticated TRUNCATE and broad DML grants on several public tables, including products, categories, store_orders, store_product_reviews, store_settings and sales_orders. RLS is enabled, but RLS does not protect TRUNCATE. The Stage 3 migration `202612110006_harden_public_api_privileges.sql` is not present in the applied migration history.
@@ -64,7 +64,7 @@ Required remediation: enable after reviewing user sign-in impact and communicati
 The live migration history does not include `202612110006_harden_public_api_privileges`. Therefore Stage 3's ACL migration has not been applied to production.
 
 ## Safe next sequence
-1. Run targeted unit tests for payment-proof ownership, bounded upload and signature checks, plus order-status delivery-data disclosure.
+1. Run targeted unit tests for payment-proof ownership, bounded upload and signature checks, plus order-status delivery-data disclosure and anonymous rate-limit behavior.
 2. Verify Midtrans notification callback compatibility and authenticated QRIS checkout behavior.
 3. Review and approve the Stage 3 ACL migration separately.
 4. Run full tests, Edge Function type checks, and storefront build on the security branch.
