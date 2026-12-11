@@ -18,14 +18,14 @@ Deployed `store-upload-payment-proof` is version 1 with `verify_jwt=false`. Its 
 
 Impact: an unauthenticated caller who obtains the order code and matching phone number may submit a proof; MIME spoofing and race/replacement conditions are not fully addressed by the deployed code.
 
-Required remediation: deploy the already-reviewed Stage 2 implementation only after explicit production deployment approval; verify the private bucket and test ownership, invalid file signatures, duplicate uploads, and concurrent requests.
+Prepared on the security branch: the Stage 2 implementation requires a verified Bearer session, checks order ownership, bounds multipart bytes, validates file signatures, rejects duplicate proof uploads, checks the private bucket, and uses a conditional update with cleanup on failure. It is not deployed. Required before release: verify the private bucket and test ownership, invalid file signatures, duplicate uploads, and concurrent requests.
 
 ### High — deployed Midtrans checkout endpoint does not enforce login
 Deployed `midtrans` is version 13 with `verify_jwt=false`. Its `createPayment` handler treats Authorization as optional. If a Bearer token is supplied it verifies it with `auth.getUser`, but if no token is supplied it continues with `customerUserId = null` and can create an order through the service-role RPC.
 
 Impact: the frontend redirect-to-login can be bypassed by calling the Edge Function directly. This does not necessarily let a caller impersonate a customer, but it bypasses the requested sign-in-before-checkout rule and creates unlinked orders.
 
-Required remediation: require a valid Bearer token and verified user for the create-payment path; preserve the Midtrans notification callback as a separate signature-verified unauthenticated path. Test callback behavior independently.
+Prepared on the security branch: the create-payment path now requires a valid Bearer token and derives customer_user_id from auth.getUser. The signed Midtrans notification callback remains a separate signature-verified unauthenticated path. This code is not deployed; test callback behavior independently before release.
 
 ### High — order-status endpoint returns fulfillment delivery data to phone/code-only callers
 Deployed `store-order-status` version 6 has `verify_jwt=false`. It accepts an order code and phone number and returns fulfillment rows including `delivery_data` and notes. A valid Bearer token only bypasses the anonymous IP rate limit; the code does not compare the authenticated user ID with the order's `customer_user_id`.
@@ -64,12 +64,11 @@ Required remediation: enable after reviewing user sign-in impact and communicati
 The live migration history does not include `202612110006_harden_public_api_privileges`. Therefore Stage 3's ACL migration has not been applied to production.
 
 ## Safe next sequence
-1. Review and test the Stage 2 payment-proof source against the live deployed implementation.
-2. Prepare a separate fix for Midtrans login enforcement while preserving the signed Midtrans notification callback.
-3. Prepare a customer-ownership fix for order-status and protect fulfillment delivery_data.
-4. Review and approve the Stage 3 ACL migration.
-5. Run tests and CI on the security branch.
-6. Request explicit approval before any production deployment, migration application, or Auth configuration change.
+1. Run targeted unit tests for payment-proof ownership, bounded upload and signature checks, plus order-status delivery-data disclosure.
+2. Verify Midtrans notification callback compatibility and authenticated QRIS checkout behavior.
+3. Review and approve the Stage 3 ACL migration separately.
+4. Run full tests, Edge Function type checks, and storefront build on the security branch.
+5. Request explicit approval before any production deployment, migration application, or Auth configuration change.
 
 ## Production safety
 This audit was read-only. No production DDL/DML/ACL changes, migration applications, Edge Function deployments, Auth setting changes, PR merge, or customer/order/stock changes were performed.
