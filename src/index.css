@@ -496,3 +496,62 @@ html.light-mode body section .store-product-card .product-art .text-emerald-300{
 @media(prefers-reduced-motion:reduce){
  .holiday-float,.holiday-twinkle{animation:none!important}
 }
+
+
+/* Product detail mobile frame: prevent inner cards and long URLs escaping viewport */
+.store-overlay-scroll,
+.store-overlay-scroll *{
+ box-sizing:border-box;
+}
+.store-overlay-scroll{
+ width:100%!important;
+ max-width:100vw!important;
+ overflow-x:hidden!important;
+}
+.store-detail-content{
+ width:100%;
+ max-width:100%;
+ min-width:0;
+ margin-inline:auto;
+}
+.store-detail-summary,
+.store-detail-content section,
+.store-detail-content aside,
+.store-variant-list,
+.store-variant-item,
+.store-variant-option,
+.store-variant-description,
+.store-detail-description{
+ min-width:0;
+ max-width:100%;
+}
+.store-variant-option{width:100%;overflow:hidden}
+.store-variant-description,
+.store-detail-description{
+ overflow-wrap:anywhere;
+ word-break:break-word;
+}
+.store-variant-description p,
+.store-detail-description{
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+ word-break:break-word;
+}
+@media(max-width:767px){
+ .store-detail-content{
+  padding-left:12px!important;
+  padding-right:12px!important;
+ }
+ .store-detail-content>section,
+ .store-detail-content .store-variant-list,
+ .store-detail-content aside{
+  width:100%!important;
+  max-width:100%!important;
+ }
+ .store-variant-option{gap:8px!important;padding:12px!important}
+ .store-variant-option>span:first-child{flex:1 1 0%;min-width:0}
+ .store-variant-option>span:last-child{flex:0 0 auto;font-size:12px}
+ .store-variant-description{padding:12px!important}
+ .store-detail-content .rounded-3xl,
+ .store-detail-content .rounded-2xl{max-width:100%}
+}
