@@ -111,3 +111,41 @@ The following inventory was collected from PostgreSQL catalogs and Supabase meta
 - [ ] Confirm `payment-proofs` remains private and test the authenticated upload path without opening anonymous Storage access.
 - [ ] Test authenticated admin dashboard statistics after the invoker-rights RPC migration.
 - [ ] Review the public visitor counter's abuse controls without changing its behavior in this release.
+
+
+## Deep ACL and RPC audit — 2026-12-11
+
+A focused read-only PostgreSQL privilege audit confirmed a high-priority production configuration issue. The audit queried catalog metadata and privilege-check functions only; it did not attempt any INSERT, UPDATE, DELETE, TRUNCATE, sequence operation, or RPC invocation.
+
+### Critical table-privilege finding
+
+- The `anon` role has explicit table-level privileges on 32 public tables, including SELECT, INSERT, UPDATE, DELETE, and TRUNCATE. The matching `authenticated` grants are also broad.
+- All 24 tables whose names begin with `manager_` have RLS enabled, but none has FORCE ROW LEVEL SECURITY enabled.
+- All 24 `manager_` tables also report `has_table_privilege('anon', table, 'TRUNCATE') = true`. Their catalog ACLs include `anon=arwdDxtm`.
+- The manager tables' visible policies are scoped to `authenticated`; therefore the anon role is not admitted by those row policies for ordinary row-level operations. However, PostgreSQL TRUNCATE is not governed by RLS. The direct TRUNCATE grant is therefore a critical privilege-hardening issue even though RLS is enabled.
+- The catalog also shows anonymous USAGE on five public sequences associated with product/category/sales-related tables.
+- The finding establishes database-role privileges, not proof that the current storefront's public HTTP routes expose a direct TRUNCATE operation. Exploitability through the deployed API surface must be assessed separately. Do not run a destructive proof-of-concept against production.
+
+### Anonymous RPC surface
+
+Five public-schema functions are executable by `anon`:
+- `get_product_sales_stats()` — SECURITY DEFINER; returns aggregate sales statistics and should be restricted as proposed in the security branch.
+- `register_site_visit(text)` — SECURITY DEFINER; intentionally public visitor counter, but remains an abuse/rate-limit review item.
+- `store_get_trending_categories()` and `store_get_trending_products()` — SECURITY DEFINER; public aggregate storefront ranking endpoints.
+- `manager_set_updated_at()` — trigger helper, not intended as a client RPC. Review its EXECUTE ACL and schema exposure; trigger invocation does not require granting clients direct execution.
+
+The anonymous callable RPC inventory contains 16 total public functions in the schema, five of which are currently anon-executable. No function was invoked as part of this audit.
+
+### Required remediation proposal (not applied)
+
+1. Prepare a least-privilege SQL change to revoke direct table privileges from `anon` on all non-public-write tables, with explicit allowlisting for only the storefront operations that are intentionally public.
+2. Revoke `TRUNCATE` from both `anon` and `authenticated` on application tables unless a documented operational requirement proves otherwise. RLS is not a substitute for this privilege.
+3. Review `authenticated` table grants separately; grant only required SELECT/INSERT/UPDATE/DELETE operations, and avoid broad REFERENCES/TRIGGER/TRUNCATE privileges for application clients.
+4. Review anonymous sequence USAGE and column-level grants against the actual storefront API requirements.
+5. Restrict direct EXECUTE on trigger helper functions such as `manager_set_updated_at()`; retain only the minimum public RPC allowlist.
+6. Verify all changes against the exact deployed PostgREST schema and application call graph in an isolated, explicitly approved environment. Regression-test checkout, catalog browsing, manager dashboard, order tracking, review submission, visitor counter, and admin sales statistics.
+7. Because migration history is incomplete, do not execute a blanket GRANT/REVOKE migration until the authoritative baseline and exact role requirements are reconciled. No production ACL changes are authorized by this audit.
+
+### Current release posture
+
+Treat production database ACL hardening as a release blocker. Keep the security PR unmerged and production unchanged until a complete least-privilege matrix is reviewed, tested in an approved isolated environment, and accompanied by a forward/rollback plan. This report records findings only; it is not an executable migration.
