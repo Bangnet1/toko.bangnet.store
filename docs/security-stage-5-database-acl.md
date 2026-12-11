@@ -47,5 +47,5 @@ Project: `wectusglyacjqtapyvpr` (`Toko.bangnet.store`).
 6. Run it only in an explicitly authorized non-production environment, then test anonymous browsing, checkout, admin CRUD, order fulfillment, and reports.
 7. Obtain separate explicit authorization before any production migration.
 
-## Current stage result
+## Supplementary read-only checks\nA second script, `scripts/security/stage-5-acl-deep-audit.sql`, adds catalog-only inspection for role memberships, default privileges, function/procedure EXECUTE grants and SECURITY DEFINER flags, view definitions, and sequence ownership dependencies. It contains SELECT statements only and does not change database state. Review its output together with the primary audit before drafting any ACL migration.\n\n## Current stage result
 The read-only audit confirms that the privilege surface is broader than required. This branch deliberately records the findings and a safe audit query only; it does not contain a migration because migration-history drift makes an immediately executable migration unsafe.
