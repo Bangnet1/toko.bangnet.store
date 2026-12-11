@@ -32,7 +32,7 @@ Deployed `store-order-status` version 6 has `verify_jwt=false`. It accepts an or
 
 Impact: digital delivery credentials can be disclosed to anyone who can obtain the matching order code and phone number. Authenticated users are not bound to the order they request.
 
-Required remediation: require verified customer ownership for account-linked orders and compare `customer_user_id` with the verified user ID before returning secrets. For legacy unlinked orders, do not return sensitive `delivery_data` through this endpoint; provide a separately reviewed fallback that does not expose credentials. Keep rate limiting as defense in depth.
+Branch remediation: the endpoint verifies any supplied customer Bearer token, checks `customer_user_id` for account-linked orders, and returns `delivery_data`/notes only to the verified owner. Legacy unlinked orders retain non-sensitive tracking but receive null delivery secrets. Failed lookups and ownership mismatches are rate-limited. Production still runs version 6; deployment remains pending explicit approval.
 
 ### Medium — public database grants remain broader than required
 The live database still shows anonymous and authenticated TRUNCATE and broad DML grants on several public tables, including products, categories, store_orders, store_product_reviews, store_settings and sales_orders. RLS is enabled, but RLS does not protect TRUNCATE. The Stage 3 migration `202612110006_harden_public_api_privileges.sql` is not present in the applied migration history.
