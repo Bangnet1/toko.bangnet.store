@@ -39,6 +39,24 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Sesi login tidak valid. Silakan masuk kembali." }, 401);
     }
 
+    // Reuse the existing server-side IP limiter before accepting file bytes.
+    const ip = req.headers.get("cf-connecting-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const ipHash = Array.from(new Uint8Array(hash))
+      .map((x) => x.toString(16).padStart(2, "0")).join("");
+    const { data: allowed, error: rateError } = await db.rpc(
+      "store_check_tracking_rate_limit",
+      { p_ip_hash: ipHash },
+    );
+    if (rateError) {
+      console.error("payment proof rate limit check failed", rateError);
+      return reply({ error: "Layanan unggah bukti sedang tidak tersedia." }, 503);
+    }
+    if (!allowed) {
+      return reply({ error: "Terlalu banyak percobaan. Silakan coba kembali dalam 15 menit." }, 429);
+    }
+
     const form = await req.formData();
     const orderCode = String(form.get("order_code") || "").trim().toUpperCase();
     const phone = String(form.get("customer_phone") || "");
@@ -65,7 +83,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: order, error: orderError } = await db
       .from("store_orders")
-      .select("id, customer_phone, customer_user_id, payment_provider, status")
+      .select("id, customer_phone, customer_user_id, payment_provider, status, payment_proof_path")
       .eq("order_code", orderCode)
       .maybeSingle();
 
@@ -88,19 +106,17 @@ Deno.serve(async (req: Request) => {
     if (order.status !== "pending") {
       return reply({ error: "Bukti hanya dapat diunggah untuk pesanan yang masih menunggu pembayaran." }, 409);
     }
+    if (order.payment_proof_path) {
+      return reply({ error: "Bukti pembayaran sudah pernah diunggah untuk pesanan ini." }, 409);
+    }
 
+    // Bucket configuration is an infrastructure concern. Never create or
+    // change storage buckets from a customer-facing upload endpoint.
     const bucket = "payment-proofs";
     const { data: bucketInfo, error: bucketError } = await db.storage.getBucket(bucket);
     if (bucketError || !bucketInfo) {
-      const { error: createError } = await db.storage.createBucket(bucket, {
-        public: false,
-        fileSizeLimit: 5 * 1024 * 1024,
-        allowedMimeTypes: allowed,
-      });
-      if (createError && !String(createError.message).toLowerCase().includes("already")) {
-        console.error("payment proof bucket setup failed", createError);
-        return reply({ error: "Penyimpanan bukti pembayaran belum tersedia." }, 503);
-      }
+      console.error("payment proof bucket unavailable", bucketError);
+      return reply({ error: "Penyimpanan bukti pembayaran belum tersedia. Hubungi admin." }, 503);
     }
 
     const extension = file.type === "application/pdf" ? "pdf"
@@ -126,6 +142,7 @@ Deno.serve(async (req: Request) => {
       })
       .eq("id", order.id)
       .eq("status", "pending")
+      .is("payment_proof_path", null)
       .select("id")
       .maybeSingle();
 
