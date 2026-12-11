@@ -31,6 +31,6 @@ jobs:
 
       - name: Type-check security-sensitive Edge Functions
         run: |
-          deno check supabase/functions/store-order-status/index.ts
-          deno check supabase/functions/store-upload-payment-proof/index.ts
-          deno check supabase/functions/midtrans/index.ts
+          deno check --node-modules-dir=auto supabase/functions/store-order-status/index.ts
+          deno check --node-modules-dir=auto supabase/functions/store-upload-payment-proof/index.ts
+          deno check --node-modules-dir=auto supabase/functions/midtrans/index.ts
