@@ -56,6 +56,12 @@ This plan is for an isolated staging environment only. Do not run destructive, p
 
 Record staging project/environment identifier (not secrets), tested commit SHA, migration versions applied to staging, test account roles, expected/actual HTTP status codes, screenshots or sanitized logs, and any regression. Never paste access tokens, service-role keys, customer phone numbers, or payment-proof contents into the report.
 
+## Schema drift gate — do not skip
+
+A read-only comparison on 2026-12-11 found that the live production function `public.store_create_order` has the signature `(text, text, jsonb, uuid)` with `p_customer_user_id` defaulting to NULL. Its live body also validates and snapshots `recipient_number`. The checked-in historical migration files `202612100001_storefront_orders_midtrans.sql` and `202612100003_product_variants.sql` define only the three-argument version and do not reproduce the current live body. This indicates migration-history/schema drift (or omitted historical migrations).
+
+Before staging migrations are applied, reconcile the complete migration history and current schema. Do not run the old three-argument definition over a staging schema intended to mirror production, and do not attempt to repair production from this finding. Keep production unchanged until the exact forward migration and rollback plan have been reviewed and separately approved.
+
 ## Explicit production gate
 
 Passing this checklist does not authorize production release. Production changes require a separate explicit approval after reviewing the exact migration diff, Edge Function deployment plan, frontend deployment plan, and rollback/incident procedure.
