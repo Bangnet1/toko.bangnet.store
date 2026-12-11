@@ -1,0 +1,36 @@
+name: Edge Function Unit Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/functions/**"
+      - ".github/workflows/edge-function-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/**"
+      - ".github/workflows/edge-function-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-tests:
+    name: Deno shared-function tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run shared file-signature tests
+        run: deno test --no-check supabase/functions/_shared/*.test.ts
+
+      - name: Type-check security-sensitive Edge Functions
+        run: |
+          deno check --node-modules-dir=auto supabase/functions/store-order-status/index.ts
+          deno check --node-modules-dir=auto supabase/functions/store-upload-payment-proof/index.ts
+          deno check --node-modules-dir=auto supabase/functions/midtrans/index.ts
