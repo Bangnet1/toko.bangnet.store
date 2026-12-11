@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const contentType = req.headers.get("content-type") || "";
-    if (!/^multipart\\/form-data\\s*;/i.test(contentType)) {
+    if (!/^multipart\/form-data\s*;/i.test(contentType)) {
       return reply({ error: "Format permintaan unggah tidak valid." }, 400);
     }
 
