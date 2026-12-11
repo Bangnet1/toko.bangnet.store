@@ -138,6 +138,11 @@ export default function App(){
  }
  async function uploadPaymentProof(){
   if(!manualOrder||!paymentProofFile||!db)return;
+  const customerPhone=String(phone||sessionStorage.getItem("bangnet_last_phone")||"");
+  if(customerPhone.replace(/\\D/g,"").length<8){
+   setMessage("Nomor WhatsApp pesanan belum tersedia. Tutup pembayaran, muat ulang detail pesanan, lalu tekan Bayar Sekarang kembali.");
+   return;
+  }
   setProofUploading(true);
   let uploadFile:File;
   try{uploadFile=await compressPaymentProof(paymentProofFile);}
@@ -149,14 +154,13 @@ export default function App(){
   }
   const form=new FormData();
   form.append("order_code",manualOrder.order_code);
-  form.append("customer_phone",phone);
+  form.append("customer_phone",customerPhone);
   form.append("file",uploadFile);
   const {data,error}=await db.functions.invoke("store-upload-payment-proof",{body:form});
   setProofUploading(false);
   if(error||!data?.success){setMessage(data?.error||error?.message||"Gagal mengunggah bukti pembayaran.");return;}
-  // Persist the order identity before leaving the payment panel so refresh/back keeps context.
   sessionStorage.setItem("bangnet_last_order",manualOrder.order_code);
-  sessionStorage.setItem("bangnet_last_phone",phone);
+  sessionStorage.setItem("bangnet_last_phone",customerPhone);
   setMessage("Bukti pembayaran berhasil diunggah dan menunggu verifikasi admin.");
   setPaymentProofFile(null);
   setCheckout(false);
@@ -164,11 +168,10 @@ export default function App(){
   setQrisImage("");
   setTrackingOrder(null);
   setTrackingCode(manualOrder.order_code);
-  setTrackingPhone(phone);
+  setTrackingPhone(customerPhone);
   setHistoryOpen(false);
   setTrackingOpen(true);
-  // Pass explicit values: React state updates above are asynchronous, so do not read stale state.
-  await lookupOrder(false,manualOrder.order_code,phone);
+  await lookupOrder(false,manualOrder.order_code,customerPhone);
  }
  async function lookupOrder(preserveExisting=false,orderCode=trackingCode,customerPhone=trackingPhone){
   const code=String(orderCode||"").trim().toUpperCase(),phoneValue=String(customerPhone||"");
