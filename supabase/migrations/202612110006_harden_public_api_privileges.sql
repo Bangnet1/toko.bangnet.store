@@ -91,6 +91,24 @@ begin
     raise exception 'Stage 3 invariant failed: legacy visitor checkout INSERT was removed';
   end if;
 
+  if not has_table_privilege('anon', 'public.products', 'SELECT')
+     or not has_table_privilege('anon', 'public.product_categories', 'SELECT')
+     or not has_table_privilege('anon', 'public.store_settings', 'SELECT')
+     or not has_table_privilege('anon', 'public.store_product_reviews', 'SELECT') then
+    raise exception 'Stage 3 invariant failed: a required public storefront read grant was removed';
+  end if;
+
+  if not has_table_privilege('authenticated', 'public.products', 'INSERT')
+     or not has_table_privilege('authenticated', 'public.products', 'UPDATE')
+     or not has_table_privilege('authenticated', 'public.products', 'DELETE')
+     or not has_table_privilege('authenticated', 'public.product_categories', 'INSERT')
+     or not has_table_privilege('authenticated', 'public.product_categories', 'UPDATE')
+     or not has_table_privilege('authenticated', 'public.product_categories', 'DELETE')
+     or not has_table_privilege('authenticated', 'public.store_settings', 'UPDATE')
+     or not has_table_privilege('authenticated', 'public.store_orders', 'UPDATE') then
+    raise exception 'Stage 3 invariant failed: an authenticated admin dashboard grant is missing';
+  end if;
+
   if not has_function_privilege('anon', 'public.store_get_trending_categories()', 'EXECUTE')
      or not has_function_privilege('authenticated', 'public.store_get_trending_categories()', 'EXECUTE')
      or not has_function_privilege('anon', 'public.store_get_trending_products()', 'EXECUTE')
