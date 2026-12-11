@@ -1,0 +1,138 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const db = createClient(supabaseUrl, serviceKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+const normalizePhone = (value: string) =>
+  value.replace(/\\D/g, "").replace(/^62/, "0");
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
+
+  try {
+    const authorization = req.headers.get("authorization") || "";
+    if (!authorization.toLowerCase().startsWith("bearer ")) {
+      return reply({ error: "Silakan login untuk mengunggah bukti pembayaran." }, 401);
+    }
+    const accessToken = authorization.slice(7).trim();
+    if (!accessToken) return reply({ error: "Sesi login tidak valid." }, 401);
+
+    const { data: authData, error: authError } = await db.auth.getUser(accessToken);
+    if (authError || !authData.user) {
+      return reply({ error: "Sesi login tidak valid. Silakan masuk kembali." }, 401);
+    }
+
+    const form = await req.formData();
+    const orderCode = String(form.get("order_code") || "").trim().toUpperCase();
+    const phone = String(form.get("customer_phone") || "");
+    const file = form.get("file");
+
+    if (!/^BN-[A-F0-9]{10}$/.test(orderCode) ||
+        normalizePhone(phone).length < 8 ||
+        normalizePhone(phone).length > 16 ||
+        !(file instanceof File)) {
+      return reply({ error: "Lengkapi kode pesanan, nomor WhatsApp, dan bukti pembayaran." }, 400);
+    }
+
+    const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+    if (!allowed.includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) {
+      return reply({ error: "File harus JPG, PNG, WEBP, atau PDF dengan ukuran maksimal 5 MB." }, 400);
+    }
+
+    const { data: order, error: orderError } = await db
+      .from("store_orders")
+      .select("id, customer_phone, customer_user_id, payment_provider, status")
+      .eq("order_code", orderCode)
+      .maybeSingle();
+
+    if (orderError) {
+      console.error("payment proof order lookup failed", orderError);
+      return reply({ error: "Pesanan belum dapat diperiksa. Silakan coba kembali." }, 500);
+    }
+    if (!order || normalizePhone(String(order.customer_phone || "")) !== normalizePhone(phone)) {
+      return reply({ error: "Pesanan tidak ditemukan. Periksa kode dan nomor WhatsApp." }, 404);
+    }
+
+    // New orders are account-bound. Legacy orders without a linked account may
+    // still use the historical order-code + phone check after signing in.
+    if (order.customer_user_id && order.customer_user_id !== authData.user.id) {
+      return reply({ error: "Pesanan ini bukan milik akun yang sedang masuk." }, 403);
+    }
+    if (order.payment_provider !== "qris_manual") {
+      return reply({ error: "Unggah bukti hanya tersedia untuk pesanan pembayaran manual." }, 409);
+    }
+    if (order.status !== "pending") {
+      return reply({ error: "Bukti hanya dapat diunggah untuk pesanan yang masih menunggu pembayaran." }, 409);
+    }
+
+    const bucket = "payment-proofs";
+    const { data: bucketInfo, error: bucketError } = await db.storage.getBucket(bucket);
+    if (bucketError || !bucketInfo) {
+      const { error: createError } = await db.storage.createBucket(bucket, {
+        public: false,
+        fileSizeLimit: 5 * 1024 * 1024,
+        allowedMimeTypes: allowed,
+      });
+      if (createError && !String(createError.message).toLowerCase().includes("already")) {
+        console.error("payment proof bucket setup failed", createError);
+        return reply({ error: "Penyimpanan bukti pembayaran belum tersedia." }, 503);
+      }
+    }
+
+    const extension = file.type === "application/pdf" ? "pdf"
+      : file.type === "image/png" ? "png"
+      : file.type === "image/webp" ? "webp" : "jpg";
+    const path = orderCode + "/" + crypto.randomUUID() + "." + extension;
+    const { error: uploadError } = await db.storage.from(bucket).upload(path, file, {
+      contentType: file.type,
+      upsert: false,
+    });
+    if (uploadError) {
+      console.error("payment proof upload failed", uploadError);
+      return reply({ error: "File gagal diunggah. Periksa format dan ukuran file." }, 400);
+    }
+
+    const { data: updatedOrder, error: updateError } = await db
+      .from("store_orders")
+      .update({
+        payment_proof_path: path,
+        payment_proof_uploaded_at: new Date().toISOString(),
+        payment_status: "manual_proof_submitted",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", order.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (updateError || !updatedOrder) {
+      await db.storage.from(bucket).remove([path]);
+      if (updateError) console.error("payment proof order update failed", updateError);
+      return reply({ error: "Status pesanan berubah atau bukti belum dapat disimpan. Muat ulang pesanan lalu coba kembali." }, 409);
+    }
+
+    return reply({
+      success: true,
+      message: "Bukti pembayaran berhasil diunggah dan menunggu verifikasi admin.",
+    });
+  } catch (error) {
+    console.error("manual payment proof upload error", error);
+    return reply({ error: "Gagal mengunggah bukti pembayaran. Silakan coba kembali." }, 500);
+  }
+});
