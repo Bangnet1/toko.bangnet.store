@@ -80,3 +80,34 @@ Before staging migrations are applied, reconcile the complete migration history 
 ## Explicit production gate
 
 Passing this checklist does not authorize production release. Production changes require a separate explicit approval after reviewing the exact migration diff, Edge Function deployment plan, frontend deployment plan, and rollback/incident procedure.
+
+
+## Read-only production schema/security inventory — 2026-12-11
+
+The following inventory was collected from PostgreSQL catalogs and Supabase metadata only. No application/customer/order rows were selected, and no DDL, DML, settings change, or deployment was performed.
+
+### Structural snapshot
+
+- All 34 tables in the exposed `public` schema report RLS enabled.
+- Storefront core tables include `products`, `store_orders`, `store_fulfillments`, `store_product_reviews`, `store_settings`, and `store_order_tracking_limits`. The catalog snapshot confirms primary keys, foreign keys, check constraints, and indexes exist; exact definitions must be preserved from the authoritative applied migration history rather than reconstructed from names alone.
+- Store order triggers include the product-to-manager catalog synchronization trigger and the legacy `sales_orders` to manager-product creation trigger. These are important regression dependencies; stock and manager catalog tests must include trigger effects.
+- Storage bucket `product-images` is public, capped at 5 MiB, and accepts JPEG/PNG/WEBP/GIF. Bucket `payment-proofs` is private, capped at 5 MiB, and currently accepts JPEG/PNG/WEBP (PDF is not enabled in production yet).
+- Storage policy inventory shows an anonymous INSERT policy on `payment-proofs` scoped to the `orders` folder and image extensions, while proof SELECT/DELETE are admin-only. The security branch's authenticated, order-owner-aware upload flow is intended to replace the current public upload path; verify it in isolated testing before any production change.
+
+### Access-control findings requiring release review
+
+1. **Legacy sales-statistics RPC:** production `get_product_sales_stats()` is currently `SECURITY DEFINER`, uses `search_path=public`, and is executable by `anon` as well as authenticated users. Its body aggregates names and quantities from `sales_orders`. The security branch migration changes this to invoker rights and removes anonymous execution. Because production admin RLS restricts `sales_orders`, staging must prove the authenticated admin dashboard still reads the statistics correctly after the change.
+2. **Legacy public order-proof upload:** production Storage currently permits anonymous uploads into the `payment-proofs/orders` path subject to extension checks. This is weaker than the branch's authenticated session + order ownership + pending manual-QRIS checks. Keep the bucket private; do not broaden its policy to make the new upload work.
+3. **Public visitor counter:** `register_site_visit(text)` is `SECURITY DEFINER`, callable by anon, validates the supplied identifier length, inserts a visitor key if new, and returns the aggregate visitor count. This appears to be an intentional public counter, but its public write surface can be spammed with arbitrary identifiers. Review rate-limiting/abuse controls separately; do not silently remove it because that may break storefront analytics.
+4. **Identity-bound RLS policies:** several admin policies use an email claim from the JWT, while manager tables use a fixed admin user UUID. These policy patterns are operationally brittle if the admin identity changes. Exact email/UUID values are intentionally omitted from this report. Any future conversion to a role/claims-based model needs a separately tested authorization design; do not bulk-edit these policies during this release.
+5. **Broad table grants with RLS:** catalog inspection shows `anon` and `authenticated` have broad table-level privileges on some storefront tables (including products/orders/reviews/settings), while RLS policies determine effective row access. Do not interpret a missing visible row as absence of table privileges. Before production, audit effective grants at table and column level and narrow unnecessary privileges in a separately approved change.
+6. **Public trend RPCs:** `store_get_trending_categories()` and `store_get_trending_products()` are `SECURITY DEFINER` and anon-executable to support public storefront rankings. Their returned aggregates should remain non-sensitive; test that future query changes never expose customer fields or order identifiers.
+
+### Reconciliation checklist additions
+
+- [ ] Capture complete function definitions, owners, EXECUTE ACLs, and `search_path` for all exposed-schema functions, including overloads.
+- [ ] Capture exact RLS expressions and effective table/column grants, with private identity literals redacted from shared artifacts.
+- [ ] Capture all non-internal triggers and their invoked function definitions; test stock and catalog synchronization regressions.
+- [ ] Confirm `payment-proofs` remains private and test the authenticated upload path without opening anonymous Storage access.
+- [ ] Test authenticated admin dashboard statistics after the invoker-rights RPC migration.
+- [ ] Review the public visitor counter's abuse controls without changing its behavior in this release.
