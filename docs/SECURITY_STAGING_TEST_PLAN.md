@@ -1,0 +1,61 @@
+# Bangnet Store — Security Release Staging Test Plan
+
+This plan is for an isolated staging environment only. Do not run destructive, payment, stock, or account tests against production.
+
+## Release gates
+
+- [ ] Frontend build passes.
+- [ ] Deno unit tests and Edge Function type checks pass.
+- [ ] A staging Supabase project is isolated from production data and credentials.
+- [ ] Staging Edge Functions are deployed from the reviewed security branch.
+- [ ] Staging migrations are applied only to the staging database after schema-drift review.
+- [ ] Manual QRIS is the only payment option exposed for new storefront checkouts.
+- [ ] No production migration, function deployment, settings change, or data write is part of this test.
+
+## Checkout and authentication
+
+1. Add an in-stock product to cart, open checkout while signed out, and confirm the login/register panel opens.
+2. Refresh while the login panel is open; confirm the checkout-after-auth intent is retained.
+3. Log in successfully; confirm the user returns to checkout and the cart is intact.
+4. Repeat using a new staging account registration. If email confirmation is enabled, complete confirmation and verify the return flow.
+5. Call the checkout Edge Function without a bearer token; expect HTTP 401 and no order creation.
+6. Call it with an invalid/expired token; expect HTTP 401 and no order creation.
+7. Call it with a valid staging user token; confirm the created order is linked to that authenticated user, not a caller-supplied user ID.
+8. Confirm the storefront offers manual QRIS only; do not initiate a real Midtrans transaction.
+
+## Order tracking authorization
+
+1. A signed-in owner can track their own linked order.
+2. A different signed-in account cannot track that linked order, even with the correct order code and phone; expect HTTP 403.
+3. An anonymous request cannot track a linked order.
+4. A legacy staging order with no customer_user_id can still be tracked using its historical order-code + phone flow.
+5. Repeated failed lookups are rate-limited; successful tracking refreshes do not increment the failed-lookup counter.
+6. Confirm normal 10-second tracking refresh does not lock out the customer.
+
+## Payment-proof upload
+
+1. Signed-out request and invalid/expired bearer token both return HTTP 401.
+2. Wrong account attempting a linked order returns HTTP 403.
+3. Only pending orders with payment_provider=qris_manual accept uploads.
+4. A second upload after a proof path exists returns HTTP 409.
+5. Valid JPEG, PNG, WEBP, and PDF signatures are accepted when file size is 1 byte–5 MB and MIME type matches.
+6. MIME spoofing, truncated files, unsupported types, empty files, and files over 5 MB are rejected.
+7. If the payment-proofs bucket is missing, the endpoint fails closed; it must not create or reconfigure a bucket.
+8. If the order update fails after storage upload, the just-uploaded object is removed.
+9. Confirm admin verification and fulfillment continue to work for an uploaded manual QRIS proof.
+
+## Admin and regression checks
+
+- [ ] Admin can view the submitted proof and approve/reject it using the existing workflow.
+- [ ] Stock reservation/release and fulfillment behavior remain correct.
+- [ ] Product catalog, cart, variants, customer history, and existing order records render as before.
+- [ ] Existing legacy orders remain accessible through their supported legacy flow.
+- [ ] No customer, transaction, stock, or fulfillment data is deleted or altered during test setup.
+
+## Evidence to record
+
+Record staging project/environment identifier (not secrets), tested commit SHA, migration versions applied to staging, test account roles, expected/actual HTTP status codes, screenshots or sanitized logs, and any regression. Never paste access tokens, service-role keys, customer phone numbers, or payment-proof contents into the report.
+
+## Explicit production gate
+
+Passing this checklist does not authorize production release. Production changes require a separate explicit approval after reviewing the exact migration diff, Edge Function deployment plan, frontend deployment plan, and rollback/incident procedure.
