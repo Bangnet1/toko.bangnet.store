@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { matchesPaymentProofSignature } from "../_shared/file-signature.ts";
 import { readBoundedRequestBody } from "../_shared/bounded-body.ts";
+import { isPaymentProofOrderOwner } from "../_shared/payment-proof-access.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -44,6 +45,11 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Sesi login tidak valid. Silakan masuk kembali." }, 401);
     }
 
+    const contentType = req.headers.get("content-type") || "";
+    if (!/^multipart\\/form-data\\s*;/i.test(contentType)) {
+      return reply({ error: "Format permintaan unggah tidak valid." }, 400);
+    }
+
     // Reuse the existing server-side IP limiter before accepting file bytes.
     const ip = req.headers.get("cf-connecting-ip") ||
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -76,10 +82,16 @@ Deno.serve(async (req: Request) => {
       headers: req.headers,
       body: bodyBuffer,
     });
-    const form = await boundedRequest.formData();
+    let form: FormData;
+    try {
+      form = await boundedRequest.formData();
+    } catch {
+      return reply({ error: "Form unggah tidak valid atau rusak." }, 400);
+    }
     const orderCode = String(form.get("order_code") || "").trim().toUpperCase();
     const phone = String(form.get("customer_phone") || "");
-    const file = form.get("file");
+    const fileEntries = form.getAll("file");
+    const file = fileEntries.length === 1 ? fileEntries[0] : null;
 
     if (!/^BN-[A-F0-9]{10}$/.test(orderCode) ||
         normalizePhone(phone).length < 8 ||
@@ -114,10 +126,10 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Pesanan tidak ditemukan. Periksa kode dan nomor WhatsApp." }, 404);
     }
 
-    // New orders are account-bound. Legacy orders without a linked account may
-    // still use the historical order-code + phone check after signing in.
-    if (order.customer_user_id && order.customer_user_id !== authData.user.id) {
-      return reply({ error: "Pesanan ini bukan milik akun yang sedang masuk." }, 403);
+    // Proof uploads require strict account ownership. Phone + order code alone
+    // are not sufficient, and unlinked legacy orders must be handled by admin.
+    if (!isPaymentProofOrderOwner(order, authData.user.id, phone)) {
+      return reply({ error: "Pesanan tidak terhubung dengan akun ini atau bukan milik akun yang sedang masuk. Hubungi admin untuk bantuan." }, 403);
     }
     if (order.payment_provider !== "qris_manual") {
       return reply({ error: "Unggah bukti hanya tersedia untuk pesanan pembayaran manual." }, 409);
@@ -133,7 +145,7 @@ Deno.serve(async (req: Request) => {
     // change storage buckets from a customer-facing upload endpoint.
     const bucket = "payment-proofs";
     const { data: bucketInfo, error: bucketError } = await db.storage.getBucket(bucket);
-    if (bucketError || !bucketInfo) {
+    if (bucketError || !bucketInfo || bucketInfo.public !== false) {
       console.error("payment proof bucket unavailable", bucketError);
       return reply({ error: "Penyimpanan bukti pembayaran belum tersedia. Hubungi admin." }, 503);
     }
@@ -160,6 +172,8 @@ Deno.serve(async (req: Request) => {
         updated_at: new Date().toISOString(),
       })
       .eq("id", order.id)
+      .eq("customer_user_id", authData.user.id)
+      .eq("payment_provider", "qris_manual")
       .eq("status", "pending")
       .is("payment_proof_path", null)
       .select("id")
