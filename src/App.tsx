@@ -5,7 +5,7 @@ import {createClient,type User} from "@supabase/supabase-js";
 import {Zap,Search,ShoppingCart,Plus,Minus,X,ShieldCheck,Package,ArrowRight,LockKeyhole,ClipboardList,Boxes,LogOut,RefreshCw,MessageCircle,Eye,EyeOff,Menu,Wallet,History,UserCircle,ChevronDown,Sun,Moon,Clock3,Truck,Check,Copy,Palette,Tv,FileText,BrainCircuit} from "lucide-react";
 const url=import.meta.env.VITE_SUPABASE_URL as string|undefined;
 const key=import.meta.env.VITE_SUPABASE_ANON_KEY as string|undefined;
-const db=url&&key?createClient(url,key):null;
+const db=url&&key?createClient(url,key,{auth:{storage:typeof window!=="undefined"?window.localStorage:undefined,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 type ProductVariant={id:string;name:string;description?:string;duration_days:number;price:number;cost:number;stock:number};
 type Product={id:number;name:string;category:string;description:string;price:number;stock:number;image_url:string|null;duration_days:number;archived:boolean;variants?:ProductVariant[]|null};
 type Cart={product:Product;qty:number;variant?:ProductVariant|null};
