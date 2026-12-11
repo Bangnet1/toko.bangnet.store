@@ -52,22 +52,14 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Apply the same IP-based limiter to signed-in and anonymous lookups.
-    // This protects legacy order-code + phone checks from high-volume guessing.
+    // Prepare the client IP hash, but consume an attempt only when a lookup
+    // fails. Valid tracking pages poll periodically and must not rate-limit
+    // themselves during normal order-status refreshes.
     const ip = req.headers.get("cf-connecting-ip") ||
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
     const ipHash = Array.from(new Uint8Array(hash))
       .map((x) => x.toString(16).padStart(2, "0")).join("");
-    const { data: allowed, error: rateError } = await db.rpc(
-      "store_check_tracking_rate_limit",
-      { p_ip_hash: ipHash },
-    );
-    if (rateError) {
-      console.error("rate limit check failed", rateError);
-      return reply({ error: "Layanan pelacakan sedang tidak tersedia." }, 503);
-    }
-    if (!allowed) return reply({ error: "Terlalu banyak percobaan. Silakan coba lagi dalam 15 menit." }, 429);
 
     const { data: order, error } = await db.from("store_orders")
       .select("id,order_code,customer_name,customer_phone,customer_user_id,items,subtotal,total_amount,status,fulfillment_status,payment_type,payment_status,created_at,updated_at,paid_at,payment_url")
@@ -77,9 +69,27 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Tidak dapat memeriksa pesanan saat ini." }, 500);
     }
     if (!order || digits(String(order.customer_phone || "")) !== phone) {
+      const { data: allowed, error: rateError } = await db.rpc(
+        "store_check_tracking_rate_limit",
+        { p_ip_hash: ipHash },
+      );
+      if (rateError) {
+        console.error("rate limit check failed", rateError);
+        return reply({ error: "Layanan pelacakan sedang tidak tersedia." }, 503);
+      }
+      if (!allowed) return reply({ error: "Terlalu banyak percobaan. Silakan coba lagi dalam 15 menit." }, 429);
       return reply({ error: "Pesanan tidak ditemukan. Periksa kembali kode pesanan dan nomor WhatsApp." }, 404);
     }
     if (order.customer_user_id && order.customer_user_id !== authenticatedUserId) {
+      const { data: allowed, error: rateError } = await db.rpc(
+        "store_check_tracking_rate_limit",
+        { p_ip_hash: ipHash },
+      );
+      if (rateError) {
+        console.error("rate limit check failed", rateError);
+        return reply({ error: "Layanan pelacakan sedang tidak tersedia." }, 503);
+      }
+      if (!allowed) return reply({ error: "Terlalu banyak percobaan. Silakan coba lagi dalam 15 menit." }, 429);
       return reply({ error: "Pesanan ini hanya dapat dilihat melalui akun pelanggan yang membuatnya." }, 403);
     }
 
