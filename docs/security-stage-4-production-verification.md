@@ -69,7 +69,7 @@ A branch review found two migration-management hazards that must be resolved bef
 1. The branch previously contained two different SQL files with the same version prefix `202612110006`. The redundant `202612110006_stage3_harden_storefront_grants.sql` was removed from the security branch; retain only `202612110006_harden_public_api_privileges.sql`. Confirm the final migration directory has unique version prefixes before using the CLI.
 2. The branch still contains `202612110005_retire_legacy_manager.sql`, which drops 24 legacy Manager tables and associated triggers/functions. This is destructive and unrelated to the current security fixes. It has NOT been applied or modified. Do not merge/apply this migration as part of the security release. It requires a separate, explicit decision and a separately reviewed data-retention/backup/rollback plan.
 
-The branch was 67 commits ahead of `main` and has no behind commits at the time of review. PR #1 remains open and draft. The PR includes multiple earlier changes as well as security changes; review the complete PR diff rather than assuming it contains only the latest Stage 4 work.
+The branch was 69 commits ahead of `main` and has no behind commits at the time of review. PR #1 remains open and draft. The PR includes multiple earlier changes as well as security changes; review the complete PR diff rather than assuming it contains only the latest Stage 4 work.
 
 ## Safe next sequence
 1. Run targeted unit tests for payment-proof ownership, bounded upload and signature checks, plus order-status delivery-data disclosure and anonymous rate-limit behavior.
