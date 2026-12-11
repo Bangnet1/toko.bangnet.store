@@ -66,10 +66,15 @@ Deno.serve(async (req: Request) => {
     if (!bodyBytes) {
       return reply({ error: "Ukuran request terlalu besar. Maksimal file bukti 5 MB." }, 413);
     }
+    // Convert the bounded bytes to a standalone ArrayBuffer for the Request body.
+    const bodyBuffer = bodyBytes.buffer.slice(
+      bodyBytes.byteOffset,
+      bodyBytes.byteOffset + bodyBytes.byteLength,
+    ) as ArrayBuffer;
     const boundedRequest = new Request(req.url, {
       method: "POST",
       headers: req.headers,
-      body: bodyBytes,
+      body: bodyBuffer,
     });
     const form = await boundedRequest.formData();
     const orderCode = String(form.get("order_code") || "").trim().toUpperCase();
