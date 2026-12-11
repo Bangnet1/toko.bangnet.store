@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { matchesPaymentProofSignature } from "../_shared/file-signature.ts";
+import { readBoundedRequestBody } from "../_shared/bounded-body.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -25,37 +26,6 @@ const normalizePhone = (value: string) =>
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = MAX_UPLOAD_BYTES + 256 * 1024;
 
-async function readBoundedMultipartRequest(req: Request): Promise<Request | null> {
-  const declaredLength = Number(req.headers.get("content-length") || "0");
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_MULTIPART_BYTES) return null;
-  if (!req.body) return null;
-
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_MULTIPART_BYTES) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  const body = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new Request(req.url, { method: "POST", headers: req.headers, body });
-}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -92,10 +62,15 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Terlalu banyak percobaan. Silakan coba kembali dalam 15 menit." }, 429);
     }
 
-    const boundedRequest = await readBoundedMultipartRequest(req);
-    if (!boundedRequest) {
+    const bodyBytes = await readBoundedRequestBody(req, MAX_MULTIPART_BYTES);
+    if (!bodyBytes) {
       return reply({ error: "Ukuran request terlalu besar. Maksimal file bukti 5 MB." }, 413);
     }
+    const boundedRequest = new Request(req.url, {
+      method: "POST",
+      headers: req.headers,
+      body: bodyBytes,
+    });
     const form = await boundedRequest.formData();
     const orderCode = String(form.get("order_code") || "").trim().toUpperCase();
     const phone = String(form.get("customer_phone") || "");
