@@ -69,11 +69,11 @@ A branch review found two migration-management hazards that must be resolved bef
 1. The branch previously contained two different SQL files with the same version prefix `202612110006`. The redundant `202612110006_stage3_harden_storefront_grants.sql` was removed from the security branch; retain only `202612110006_harden_public_api_privileges.sql`. Confirm the final migration directory has unique version prefixes before using the CLI.
 2. The branch still contains `202612110005_retire_legacy_manager.sql`, which drops 24 legacy Manager tables and associated triggers/functions. This is destructive and unrelated to the current security fixes. It has NOT been applied or modified. Do not merge/apply this migration as part of the security release. It requires a separate, explicit decision and a separately reviewed data-retention/backup/rollback plan.
 
-The branch is 64 commits ahead of `main` and has no behind commits at the time of review. PR #1 remains open and draft. The PR includes multiple earlier changes as well as security changes; review the complete PR diff rather than assuming it contains only the latest Stage 4 work.
+The branch was 67 commits ahead of `main` and has no behind commits at the time of review. PR #1 remains open and draft. The PR includes multiple earlier changes as well as security changes; review the complete PR diff rather than assuming it contains only the latest Stage 4 work.
 
 ## Safe next sequence
 1. Run targeted unit tests for payment-proof ownership, bounded upload and signature checks, plus order-status delivery-data disclosure and anonymous rate-limit behavior.
-2. Verify Midtrans notification callback compatibility and authenticated QRIS checkout behavior.
+2. **Deferred by user:** skip Midtrans integration/callback testing for this pass. Do not treat it as passed; keep it as an explicit pre-release test gate if Midtrans is ever re-enabled or its callback path is changed.
 3. Review and approve the Stage 3 ACL migration separately.
 4. Run full tests, Edge Function type checks, and storefront build on the security branch.
 5. Request explicit approval before any production deployment, migration application, or Auth configuration change.
@@ -83,3 +83,8 @@ The latest code-bearing branch commit (including the order-status rate-limit cha
 
 ## Production safety
 This audit was read-only. No production DDL/DML/ACL changes, migration applications, Edge Function deployments, Auth setting changes, PR merge, or customer/order/stock changes were performed.
+
+
+## User-directed test scope update — 2026-12-11
+
+Midtrans integration testing is intentionally deferred at the user's request. No Midtrans transaction, callback simulation, or provider-side action was performed. This is a skipped test, not a passing result. The current storefront checkout remains manual QRIS; keep Midtrans disabled for new checkouts. If Midtrans is reintroduced or the callback path is changed, test authenticated create-payment rejection/acceptance and signature-verified notifications in an isolated environment before release.
