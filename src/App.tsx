@@ -29,11 +29,11 @@ function DeliveryDataLink({url}:{url:string}){
 }
 const renderDescriptionLinks=(value:unknown)=>{
  const text=String(value??"");
- return text.split(/(https?:\\/\\/[^\\s]+)/g).map((part,i)=>{
-  if(!/^https?:\\/\\//i.test(part))return <span key={i} className="whitespace-pre-wrap break-words">{part}</span>;
+ return text.split(/(https?:\/\/[^\s]+)/g).map((part,i)=>{
+  if(!/^https?:\/\//i.test(part))return <span key={i} className="whitespace-pre-wrap break-words">{part}</span>;
   const clean=part.replace(/[),.!?;]+$/,"");
   const suffix=part.slice(clean.length);
-  return <React.Fragment key={i}><a href={clean} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-teal-300 underline decoration-teal-400/60 underline-offset-2 hover:text-teal-200">{clean}</a>{suffix}</React.Fragment>;
+  return <span key={i}><a href={clean} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-teal-300 underline decoration-teal-400/60 underline-offset-2 hover:text-teal-200">{clean}</a>{suffix}</span>;
  });
 };
 const renderDeliveryData=(value:unknown)=>{
