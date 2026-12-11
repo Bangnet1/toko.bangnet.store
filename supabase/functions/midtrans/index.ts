@@ -60,17 +60,20 @@ async function createManualQrisOrder(customerName: string, customerPhone: string
 }
 
 async function createPayment(req: Request) {
-  // Resolve the signed-in customer from Supabase Auth; never trust a user ID from the request body.
-  let customerUserId: string | null = null;
+  // Checkout is account-only. Never trust a user ID supplied in the request body.
   const authorization = req.headers.get("authorization") || "";
-  if (authorization.toLowerCase().startsWith("bearer ")) {
-    const accessToken = authorization.slice(7).trim();
-    const { data: authData, error: authError } = await db.auth.getUser(accessToken);
-    if (authError || !authData.user) {
-      return reply({ error: "Sesi login tidak valid. Silakan masuk kembali sebelum checkout." }, 401);
-    }
-    customerUserId = authData.user.id;
+  if (!authorization.toLowerCase().startsWith("bearer ")) {
+    return reply({ error: "Silakan login atau daftar akun sebelum checkout." }, 401);
   }
+  const accessToken = authorization.slice(7).trim();
+  if (!accessToken) {
+    return reply({ error: "Sesi login tidak valid. Silakan masuk kembali sebelum checkout." }, 401);
+  }
+  const { data: authData, error: authError } = await db.auth.getUser(accessToken);
+  if (authError || !authData.user) {
+    return reply({ error: "Sesi login tidak valid. Silakan masuk kembali sebelum checkout." }, 401);
+  }
+  const customerUserId: string = authData.user.id;
   const body = await req.json();
   const customerName = String(body.customer_name || "").trim().slice(0, 100);
   const customerPhone = String(body.customer_phone || "").replace(/[^0-9+]/g, "").slice(0, 20);
