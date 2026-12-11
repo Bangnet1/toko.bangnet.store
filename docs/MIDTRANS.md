@@ -1,14 +1,11 @@
-# Midtrans Sandbox Setup
+# Midtrans — belum digunakan
 
-1. Create/use a Midtrans Sandbox merchant account and copy the **Sandbox Server Key** from the merchant dashboard.
-2. In Supabase Dashboard → Edge Functions → Secrets, add:
-   - `MIDTRANS_SERVER_KEY`: sandbox server key (secret; never prefix with VITE_).
-   - `MIDTRANS_IS_PRODUCTION`: `false`.
-   - `STORE_FINISH_URL`: public storefront return URL, e.g. `https://<your-domain>/`.
-3. Deploy the Edge Function named `midtrans` from `supabase/functions/midtrans/index.ts`.
-4. In Midtrans Sandbox → Settings → Configuration, set Payment Notification URL to `https://wectusglyacjqtapyvpr.supabase.co/functions/v1/midtrans/notification`.
-5. Test success, pending, expiry and cancellation using Midtrans Sandbox test instruments.
+Bangnet Store saat ini menggunakan **pembayaran QRIS manual** sebagai satu-satunya metode checkout aktif. Jangan menambahkan atau mengisi secret Midtrans untuk mengaktifkan pembayaran otomatis tanpa keputusan dan pengujian terpisah.
 
-The function verifies the notification signature using SHA-512(order_id + status_code + gross_amount + Server Key) and checks the amount against the stored order. It uses the Supabase service role only on the server. Do not expose either secret in frontend code or GitHub.
+- Checkout membuat pesanan melalui alur QRIS manual yang sudah ada.
+- Pelanggan wajib login sebelum checkout.
+- Pelanggan mengunggah bukti pembayaran setelah memindai QRIS.
+- Admin memverifikasi bukti pembayaran sebelum pesanan diproses.
+- Endpoint dan konfigurasi Midtrans lama dipertahankan sementara untuk kompatibilitas/arsip, tetapi tidak dipanggil oleh checkout baru.
 
-Switch to production only after sandbox verification, by replacing the Server Key and setting `MIDTRANS_IS_PRODUCTION=true`; also update the notification URL if needed.
+Untuk mengaktifkan Midtrans di masa mendatang, lakukan pekerjaan terpisah: konfigurasi merchant, staging/sandbox, callback signature validation, idempotensi status pembayaran, rekonsiliasi stok, dan pengujian refund. Jangan mengubah metode checkout produksi hanya dengan menambahkan secret.
