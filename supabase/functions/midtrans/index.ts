@@ -29,10 +29,10 @@ async function sha512(value: string) {
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function createManualQrisOrder(customerName: string, customerPhone: string, items: unknown[], customerUserId: string | null, fallbackReason?: string) {
+async function createManualQrisOrder(customerName: string, customerPhone: string, items: unknown[], customerUserId: string | null, voucherCode?: string | null, fallbackReason?: string) {
   const { data: order, error } = await db.rpc("store_create_order", {
     p_customer_name: customerName, p_customer_phone: customerPhone, p_items: items,
-    p_customer_user_id: customerUserId,
+    p_customer_user_id: customerUserId, p_voucher_code: voucherCode || null,
   });
   if (error || !order) {
     return reply({ error: "Pembayaran otomatis gagal dan pesanan QRIS manual tidak dapat dibuat karena stok berubah atau tidak mencukupi." }, 409);
@@ -75,20 +75,22 @@ async function createPayment(req: Request) {
   const customerName = String(body.customer_name || "").trim().slice(0, 100);
   const customerPhone = String(body.customer_phone || "").replace(/[^0-9+]/g, "").slice(0, 20);
   const items = Array.isArray(body.items) ? body.items : [];
+  const voucherCode = String(body.voucher_code || "").trim().toUpperCase();
+  const voucherCode = String(body.voucher_code || "").trim().toUpperCase() || null;
   if (customerName.length < 2 || customerPhone.replace(/\\D/g, "").length < 8 || items.length < 1 || items.length > 20) {
     return reply({ error: "Data checkout tidak valid." }, 400);
   }
 
   if (body.payment_method === "qris") {
-    return await createManualQrisOrder(customerName, customerPhone, items, customerUserId);
+    return await createManualQrisOrder(customerName, customerPhone, items, customerUserId, voucherCode);
   }
   if (!serverKey) {
-    return await createManualQrisOrder(customerName, customerPhone, items, customerUserId, "Midtrans belum dikonfigurasi.");
+    return await createManualQrisOrder(customerName, customerPhone, items, customerUserId, voucherCode, "Midtrans belum dikonfigurasi.");
   }
 
   const { data: order, error: orderError } = await db.rpc("store_create_order", {
     p_customer_name: customerName, p_customer_phone: customerPhone, p_items: items,
-    p_customer_user_id: customerUserId,
+    p_customer_user_id: customerUserId, p_voucher_code: voucherCode,
   });
   if (orderError || !order) return reply({ error: "Produk tidak tersedia atau stok tidak mencukupi." }, 400);
 
@@ -131,7 +133,7 @@ async function createPayment(req: Request) {
     status: "failed", payment_status: "create_failed", updated_at: new Date().toISOString(),
   }).eq("id", order.id);
 
-  return await createManualQrisOrder(customerName, customerPhone, items, customerUserId, failureReason);
+  return await createManualQrisOrder(customerName, customerPhone, items, customerUserId, voucherCode, failureReason);
 }
 
 async function notification(req: Request) {
