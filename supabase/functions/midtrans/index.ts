@@ -75,6 +75,7 @@ async function createPayment(req: Request) {
   const customerName = String(body.customer_name || "").trim().slice(0, 100);
   const customerPhone = String(body.customer_phone || "").replace(/[^0-9+]/g, "").slice(0, 20);
   const items = Array.isArray(body.items) ? body.items : [];
+  const voucherCode = String(body.voucher_code || "").trim().toUpperCase();
   const voucherCode = String(body.voucher_code || "").trim().toUpperCase() || null;
   if (customerName.length < 2 || customerPhone.replace(/\\D/g, "").length < 8 || items.length < 1 || items.length > 20) {
     return reply({ error: "Data checkout tidak valid." }, 400);
