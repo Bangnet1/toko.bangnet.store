@@ -659,3 +659,88 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
 @keyframes holiday-twinkle{0%,100%{opacity:.35;transform:scale(.8) rotate(0)}50%{opacity:.95;transform:scale(1.12) rotate(14deg)}}
 @keyframes holiday-lights{0%{filter:brightness(.75)}50%{filter:brightness(1.45)}100%{filter:brightness(.75)}}
 @media(prefers-reduced-motion:reduce){.holiday-frame-ornaments:before,.holiday-frame-ornaments:after,.holiday-star{animation:none!important}}
+
+
+/* Bangnet Store — restrained storefront visual system */
+:root{
+  --store-ink:#0b1220;
+  --store-panel:#111c2e;
+  --store-panel-raised:#16243a;
+  --store-line:rgba(148,163,184,.16);
+  --store-muted:#9aa9bd;
+  --store-violet:#7665d8;
+  --store-teal:#28b8ad;
+}
+html:not(.light-mode) body{
+  background:#0b1220!important;
+  background-image:linear-gradient(180deg,#0d1728 0%,#0b1220 38%,#0b1220 100%)!important;
+}
+html:not(.light-mode) .glass{
+  background:rgba(17,28,46,.94)!important;
+  border:1px solid var(--store-line)!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.12)!important;
+  backdrop-filter:none!important;
+}
+.gradient-text{
+  background:linear-gradient(100deg,#f5f7fb 0%,#c8d2e2 100%)!important;
+  -webkit-background-clip:text!important;
+  background-clip:text!important;
+  color:transparent!important;
+}
+.hero-grid{
+  background-image:linear-gradient(rgba(148,163,184,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.035) 1px,transparent 1px)!important;
+  background-size:56px 56px!important;
+}
+.product-art{
+  background:#17243a!important;
+  border:1px solid rgba(148,163,184,.14);
+}
+main section{
+  scroll-margin-top:88px;
+}
+main .glass,
+main [class*="rounded-2xl"],
+main [class*="rounded-3xl"]{
+  transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease;
+}
+main .glass:hover{
+  border-color:rgba(148,163,184,.25)!important;
+}
+main button,main a{
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s ease;
+}
+main button:active,main a:active{
+  transform:translateY(1px);
+}
+main input,main textarea,main select{
+  border-radius:12px!important;
+}
+main button:focus-visible,main a:focus-visible,main input:focus-visible,main textarea:focus-visible,main select:focus-visible{
+  outline:2px solid rgba(45,212,191,.72)!important;
+  outline-offset:2px;
+}
+html.light-mode body{
+  background:#f4f6fa!important;
+  background-image:linear-gradient(180deg,#f8faff 0%,#f1f4f8 100%)!important;
+}
+html.light-mode main .glass,
+html.light-mode main [class~="glass"]{
+  background:#fff!important;
+  border:1px solid #e2e8f0!important;
+  box-shadow:0 5px 18px rgba(15,35,65,.045)!important;
+  backdrop-filter:none!important;
+}
+html.light-mode main .product-art{
+  background:#e9eef5!important;
+  border-color:#dce4ee!important;
+}
+html.light-mode main .hero-grid{
+  background-image:linear-gradient(rgba(51,65,85,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(51,65,85,.04) 1px,transparent 1px)!important;
+}
+@media(max-width:640px){
+  main .glass{border-radius:18px}
+  main section{scroll-margin-top:76px}
+}
+@media(prefers-reduced-motion:reduce){
+  main button,main a,main .glass{transition:none!important}
+}
