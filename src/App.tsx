@@ -11,6 +11,7 @@ type Product={id:number;name:string;category:string;description:string;price:num
 type Cart={product:Product;qty:number;variant?:ProductVariant|null;recipient_number?:string};
 const rupiah=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);
 const orderFullyDelivered=(order:any)=>{const items=Array.isArray(order?.items)?order.items:[];const fulfillments=Array.isArray(order?.fulfillments)?order.fulfillments:[];return items.length>0&&items.every((item:any)=>fulfillments.some((f:any)=>String(f.product_name||"").trim()===String(item.name||item.product_name||"").trim()));};
+function OrderCodeCopy({code}:{code:string}){const [copied,setCopied]=useState(false);const copy=async()=>{try{await navigator.clipboard.writeText(code);setCopied(true);window.setTimeout(()=>setCopied(false),1800);}catch{const input=document.createElement("textarea");input.value=code;input.style.position="fixed";input.style.opacity="0";document.body.appendChild(input);input.select();try{document.execCommand("copy");setCopied(true);window.setTimeout(()=>setCopied(false),1800);}finally{input.remove();}}};return <div className="mt-1 flex flex-wrap items-center gap-2"><span className="text-2xl font-extrabold">#{code}</span><button type="button" onClick={copy} aria-label="Salin nomor pesanan" title="Salin nomor pesanan" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs font-bold text-slate-200 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">{copied?<><Check size={14} className="text-emerald-400"/> Tersalin</>:<><Copy size={14}/> Salin nomor</>}</button></div>;}
 function DeliveryDataLink({url}:{url:string}){
  const [copied,setCopied]=useState(false);
  const copy=async()=>{
@@ -320,7 +321,7 @@ export default function App(){
    </section>:<>
     <section className="rounded-3xl border border-white/10 bg-[#111a30] p-6 sm:p-8">
      <div className="flex flex-wrap items-start justify-between gap-4">
-      <div><div className="text-xs text-slate-400">ID Pesanan</div><h1 className="mt-1 text-2xl font-extrabold">#{trackingOrder.order_code}</h1><div className="mt-2 text-sm text-slate-400">Dibuat {new Date(trackingOrder.created_at).toLocaleString("id-ID")}</div></div>
+      <div><div className="text-xs text-slate-400">ID Pesanan</div><OrderCodeCopy code={String(trackingOrder.order_code||"")}/><div className="mt-2 text-sm text-slate-400">Dibuat {new Date(trackingOrder.created_at).toLocaleString("id-ID")}</div></div>
       <div className="text-left sm:text-right"><div className="text-xs text-slate-400">Total</div><div className="mt-1 text-2xl font-extrabold text-blue-400">{rupiah(Number(trackingOrder.total_amount))}</div><div className="mt-1 text-xs text-slate-400">Status: <b className="text-white">{orderFullyDelivered(trackingOrder)?"Selesai":({pending:"Menunggu pembayaran",paid:"Diproses",processing:"Diproses",completed:"Selesai",fulfilled:"Selesai",failed:"Gagal",expired:"Kedaluwarsa",cancelled:"Dibatalkan",refunded:"Dikembalikan"} as Record<string,string>)[trackingOrder.status]||trackingOrder.status}</b></div>
       </div>
      </div>
