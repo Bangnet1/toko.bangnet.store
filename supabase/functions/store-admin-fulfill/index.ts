@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { validateFulfillmentInput } from "./request_validation.ts";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
 Deno.serve(async(req:Request)=>{
@@ -38,18 +39,9 @@ Deno.serve(async(req:Request)=>{
    if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return reply({error:"Format body permintaan tidak valid."},400);
    body=parsed as Record<string,unknown>;
   }catch{return reply({error:"JSON permintaan tidak valid."},400);}
-  const orderId=typeof body.order_id==="string"?body.order_id.trim():"";
-  const itemIndex=body.item_index;
-  const deliveryType=body.delivery_type===undefined?"voucher_code":body.delivery_type;
-  const deliveryData=typeof body.delivery_data==="string"?body.delivery_data.trim():"";
-  const notes=body.notes===undefined?"":typeof body.notes==="string"?body.notes.trim():null;
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)||
-     typeof itemIndex!=="number"||!Number.isSafeInteger(itemIndex)||itemIndex<0||
-     typeof deliveryType!=="string"||!["voucher_code","serial_number","account","manual"].includes(deliveryType)||
-     !deliveryData||deliveryData.length>10000||notes===null||notes.length>1000||
-     (body.resend!==undefined&&typeof body.resend!=="boolean")){
-   return reply({error:"Data pengiriman tidak valid atau melebihi batas."},400);
-  }
+  const validated=validateFulfillmentInput(body);
+  if(!validated)return reply({error:"Data pengiriman tidak valid atau melebihi batas."},400);
+  const {orderId,itemIndex,deliveryType,deliveryData,notes}=validated;
   const db=createClient(url,serviceKey,{auth:{persistSession:false}});
   const {data:order,error}=await db.from("store_orders").select("id,status,items,fulfillment_status").eq("id",orderId).maybeSingle();
   if(error||!order)return reply({error:"Pesanan tidak ditemukan."},404);
@@ -91,7 +83,7 @@ Deno.serve(async(req:Request)=>{
   }
   const {data:previousFulfillment,error:previousError}=await db.from("store_fulfillments").select("start_at,expires_at,delivered_at").eq("order_id",order.id).eq("item_index",itemIndex).maybeSingle();
   if(previousError)return reply({error:"Data pengiriman sebelumnya gagal dimuat."},500);
-  const isResend=body.resend===true&&!!previousFulfillment;
+  const isResend=validated.resend&&!!previousFulfillment;
   const start=isResend&&previousFulfillment.start_at?new Date(previousFulfillment.start_at):new Date();
   const expires=isResend?(previousFulfillment.expires_at?new Date(previousFulfillment.expires_at):null):(duration>0?new Date(start.getTime()+duration*86400000):null);
   const deliveredAt=isResend&&previousFulfillment.delivered_at?previousFulfillment.delivered_at:start.toISOString();

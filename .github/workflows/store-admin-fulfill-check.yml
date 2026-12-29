@@ -2,7 +2,7 @@ name: Admin Fulfillment checks
 
 on:
   pull_request:
-    branches: [main, security/track-admin-fulfill-baseline, security/fix-fulfillment-completion-check]
+    branches: [main, security/track-admin-fulfill-baseline, security/fix-fulfillment-completion-check, security/harden-fulfillment-request-validation-v2]
     paths:
       - "supabase/functions/store-admin-fulfill/**"
       - ".github/workflows/store-admin-fulfill-check.yml"
@@ -21,3 +21,6 @@ jobs:
       - name: Type check
         working-directory: supabase/functions/store-admin-fulfill
         run: deno check --node-modules-dir=auto index.ts
+      - name: Request validation tests
+        working-directory: supabase/functions/store-admin-fulfill
+        run: deno test --node-modules-dir=auto request_validation_test.ts
