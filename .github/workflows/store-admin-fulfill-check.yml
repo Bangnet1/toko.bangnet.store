@@ -7,6 +7,7 @@ on:
       - "supabase/functions/store-admin-fulfill/**"
       - "supabase/migrations/*store_admin_fulfillment_atomic_rpc.sql"
       - "supabase/tests/store_admin_fulfillment_atomic_rpc_test.sql"
+      - "supabase/tests/store_admin_fulfillment_concurrency_test.sh"
       - ".github/workflows/store-admin-fulfill-check.yml"
 
 permissions:
@@ -44,3 +45,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d postgres -f supabase/tests/store_admin_fulfillment_atomic_rpc_test.sql
+      - name: Concurrent fulfillment RPC test
+        run: bash supabase/tests/store_admin_fulfillment_concurrency_test.sh
