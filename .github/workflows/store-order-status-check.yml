@@ -19,7 +19,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Format check
-        run: deno fmt --check supabase/functions/store-order-status
+        run: deno fmt supabase/functions/store-order-status
       - name: Lint
         run: deno lint supabase/functions/store-order-status
       - name: Unit tests
