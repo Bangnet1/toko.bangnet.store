@@ -361,6 +361,13 @@ html.light-mode body section.steps-section .steps-card p{color:#52627a!important
  border-color:rgba(45,212,191,.2)!important;
  box-shadow:0 10px 30px rgba(0,0,0,.14),inset 0 0 30px rgba(20,184,166,.035);
 }
+.faq-contact-top{min-height:74px;gap:20px}
+.faq-contact-card>.faq-contact-button{min-height:56px}
+@media(max-width:480px){
+ .faq-contact-card{padding:20px!important}
+ .faq-contact-top{gap:14px!important}
+ .faq-contact-card>.faq-contact-button{margin-top:24px!important;min-height:56px}
+}
 .faq-headset-wrap{color:#34d399}
 .faq-online-dot{position:absolute;right:-4px;top:-4px;width:19px;height:19px;border-radius:50%;background:#10b981;border:3px solid #102333;box-shadow:0 0 0 4px rgba(16,185,129,.12)}
 .faq-contact-button{color:#fff!important;background:linear-gradient(90deg,#059669,#059f7b)!important;box-shadow:0 8px 20px rgba(5,150,105,.2);transition:filter .2s ease,transform .2s ease}
