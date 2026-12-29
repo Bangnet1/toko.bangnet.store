@@ -162,12 +162,18 @@ Deno.serve(async (req) => {
       } catch (error) {
         const statusCode = (error as { statusCode?: number })?.statusCode;
         if (statusCode === 404 || statusCode === 410) {
-          const { error: deleteError } = await supabase
-            .from("admin_push_subscriptions")
-            .delete()
-            .eq("id", sub.id);
-          if (deleteError) failed++;
-          else removed++;
+          // A cleanup network exception must not reject the worker and abort all sends.
+          try {
+            const { error: deleteError } = await supabase
+              .from("admin_push_subscriptions")
+              .delete()
+              .eq("id", sub.id);
+            if (deleteError) failed++;
+            else removed++;
+          } catch (cleanupError) {
+            console.error("stale subscription cleanup failed", cleanupError);
+            failed++;
+          }
         } else {
           failed++;
         }
