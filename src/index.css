@@ -692,7 +692,7 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
 }
 
 
-/* Three-step cards: traveling highlight 01 -> 02 -> 03 -> 02 -> 01 */
+/* Three-step cards: pulse 01 -> 02 -> 03, then restart at 01 */
 .steps-track{align-items:stretch;column-gap:22px!important}
 .steps-card{
  position:relative;isolation:isolate;overflow:visible!important;min-width:0;min-height:0;
@@ -705,25 +705,22 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
  content:"";position:absolute;z-index:0;inset:0;border-radius:inherit;pointer-events:none;
  background:linear-gradient(108deg,transparent 0%,transparent 34%,var(--step-beam) 47%,var(--step-hot) 51%,var(--step-beam) 55%,transparent 70%,transparent 100%);
  background-size:260% 100%;background-position:0% 50%;
- animation:steps-card-light-sweep 8s linear infinite;
+ animation:steps-card-light-sweep 6s linear infinite;
 }
 .steps-card::after{
  content:"";position:absolute;z-index:0;inset:0;border-radius:inherit;pointer-events:none;
  border:1px solid var(--step-border);
  box-shadow:0 0 5px var(--step-glow),inset 0 0 5px var(--step-inner);
- animation:steps-travel-glow 10s ease-in-out infinite;
- opacity:.32;
+ opacity:.25;animation:steps-sequence-glow 6s ease-in-out infinite;
 }
 .steps-card>*{position:relative;z-index:1}
 .steps-card-01{--step-glow:rgba(0,229,255,.72);--step-beam:rgba(0,229,255,.18);--step-hot:rgba(120,250,255,.55);--step-border:rgba(34,211,238,.9);--step-inner:rgba(0,229,255,.16)}
 .steps-card-02{--step-glow:rgba(45,111,255,.72);--step-beam:rgba(59,130,246,.2);--step-hot:rgba(160,195,255,.55);--step-border:rgba(96,145,255,.9);--step-inner:rgba(59,130,246,.16)}
 .steps-card-03{--step-glow:rgba(177,64,255,.72);--step-beam:rgba(168,85,247,.2);--step-hot:rgba(230,185,255,.55);--step-border:rgba(192,132,252,.9);--step-inner:rgba(168,85,247,.16)}
-.steps-card-01::after{animation-name:steps-travel-one}
-.steps-card-02::after{animation-name:steps-travel-two}
-.steps-card-03::after{animation-name:steps-travel-three}
-.steps-card-01::before{animation-delay:0s}
-.steps-card-02::before{animation-delay:-2.66s}
-.steps-card-03::before{animation-delay:-5.33s}
+/* Stagger by exactly one third of the 6-second cycle: 1, then 2, then 3. */
+.steps-card-01::before,.steps-card-01::after{animation-delay:0s}
+.steps-card-02::before,.steps-card-02::after{animation-delay:-4s}
+.steps-card-03::before,.steps-card-03::after{animation-delay:-2s}
 .steps-card-top{color:#f8fafc}
 .steps-icon{color:#e0f2fe;box-shadow:0 0 18px rgba(34,211,238,.12)}
 .steps-card-01 .steps-icon{background:rgba(6,182,212,.22);color:#67e8f9}
@@ -734,34 +731,17 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
  display:grid;place-items:center;width:22px;height:22px;border-radius:50%;
  color:#f0f8ff;background:#071a3c;border:1.5px solid #8bc5ff;
  box-shadow:0 0 7px rgba(59,130,246,.65),inset 0 0 5px rgba(96,165,250,.18);
- animation:steps-arrow-travel 10s ease-in-out infinite;
  pointer-events:none;
 }
 .steps-connector svg{display:block;flex:none}
-.steps-card-01 .steps-connector{animation-delay:0s}
-.steps-card-02 .steps-connector{animation-delay:-5s}
 @keyframes steps-card-light-sweep{
  0%{background-position:0% 50%}
  100%{background-position:200% 50%}
 }
-@keyframes steps-travel-one{
- 0%,12%,88%,100%{opacity:1;box-shadow:0 0 13px var(--step-glow),0 0 27px var(--step-glow),inset 0 0 14px var(--step-inner)}
- 18%,78%{opacity:.32;box-shadow:0 0 5px var(--step-glow),inset 0 0 5px var(--step-inner)}
- 30%,68%{opacity:.22;box-shadow:none}
- 45%,58%{opacity:.16;box-shadow:none}
-}
-@keyframes steps-travel-two{
- 0%,12%,88%,100%{opacity:.22;box-shadow:none}
- 22%,38%,62%,78%{opacity:1;box-shadow:0 0 13px var(--step-glow),0 0 27px var(--step-glow),inset 0 0 14px var(--step-inner)}
- 48%,52%{opacity:.25;box-shadow:0 0 5px var(--step-glow)}
-}
-@keyframes steps-travel-three{
- 0%,38%,62%,100%{opacity:.22;box-shadow:none}
- 45%,58%{opacity:1;box-shadow:0 0 13px var(--step-glow),0 0 27px var(--step-glow),inset 0 0 14px var(--step-inner)}
-}
-@keyframes steps-arrow-travel{
- 0%,15%,85%,100%{box-shadow:0 0 7px rgba(59,130,246,.8),0 0 15px rgba(59,130,246,.35)}
- 40%,60%{box-shadow:0 0 3px rgba(59,130,246,.25)}
+@keyframes steps-sequence-glow{
+ 0%,18%{opacity:1;box-shadow:0 0 13px var(--step-glow),0 0 27px var(--step-glow),inset 0 0 14px var(--step-inner)}
+ 27%{opacity:.48;box-shadow:0 0 7px var(--step-glow),inset 0 0 7px var(--step-inner)}
+ 36%,100%{opacity:.22;box-shadow:0 0 3px var(--step-glow),inset 0 0 3px var(--step-inner)}
 }
 @media(min-width:768px){
  .steps-track{column-gap:28px!important}
@@ -779,5 +759,5 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
 html.light-mode body section.steps-section .steps-card{background:linear-gradient(145deg,#fff,#f7f8ff)!important}
 html.light-mode body section.steps-section .steps-card-top{color:#17243b}
 @media(prefers-reduced-motion:reduce){
- .steps-card::before,.steps-card::after,.steps-connector{animation:none!important}
+ .steps-card::before,.steps-card::after{animation:none!important}
 }
