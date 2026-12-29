@@ -686,7 +686,7 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
 /* Keep the WhatsApp support button clearly above the fixed mobile navigation. */
 @media(max-width:767px){
  .whatsapp-support{
-  bottom:calc(66px + env(safe-area-inset-bottom, 0px) + 18px)!important;
+  bottom:calc(66px + env(safe-area-inset-bottom, 0px) + 52px)!important;
   z-index:120!important;
  }
 }
