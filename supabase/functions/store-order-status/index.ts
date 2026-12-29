@@ -17,10 +17,12 @@ Deno.serve(async(req:Request)=>{
   // matching below, but do not throttle their own refreshes by shared/mobile IP address.
   // Anonymous tracking remains protected by the IP-based 15-minute rate limit.
   const authorization=req.headers.get("authorization")||"";
-  let authenticatedCustomer=false;\n  let authenticatedUserId:string|null=null;
+  let authenticatedCustomer=false;
+  let authenticatedUserId:string|null=null;
   if(authorization.toLowerCase().startsWith("bearer ")){
    const {data:authData,error:authError}=await db.auth.getUser(authorization.slice(7).trim());
-   authenticatedCustomer=!authError&&Boolean(authData.user);\n   authenticatedUserId=authenticatedCustomer?authData.user.id:null;
+   authenticatedCustomer=!authError&&Boolean(authData.user);
+   authenticatedUserId=authenticatedCustomer?authData.user.id:null;
   }
   if(!authenticatedCustomer){
    const ip=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
@@ -32,7 +34,9 @@ Deno.serve(async(req:Request)=>{
   }
   const {data:order,error}=await db.from("store_orders").select("id,order_code,customer_user_id,customer_name,customer_phone,items,subtotal,total_amount,status,fulfillment_status,payment_type,payment_status,payment_proof_path,payment_proof_uploaded_at,created_at,updated_at,paid_at,payment_url").eq("order_code",orderCode).maybeSingle();
   if(error){console.error("order lookup failed",error);return reply({error:"Tidak dapat memeriksa pesanan saat ini."},500);}
-  if(!order||digits(String(order.customer_phone||""))!==phone)return reply({error:"Pesanan tidak ditemukan. Periksa kembali kode pesanan dan nomor WhatsApp."},404);\n  // A valid session is not sufficient: authenticated callers must own this order.\n  if(!canAccessOrder(authenticatedUserId,order.customer_user_id))return reply({error:"Pesanan tidak ditemukan. Periksa kembali akun dan data pesanan."},404);
+  if(!order||digits(String(order.customer_phone||""))!==phone)return reply({error:"Pesanan tidak ditemukan. Periksa kembali kode pesanan dan nomor WhatsApp."},404);
+  // A valid session is not sufficient: authenticated callers must own this order.
+  if(!canAccessOrder(authenticatedUserId,order.customer_user_id))return reply({error:"Pesanan tidak ditemukan. Periksa kembali akun dan data pesanan."},404);
   const {data:fulfillments,error:fulfillmentError}=await db.from("store_fulfillments").select("item_index,product_name,quantity,duration_days,delivery_type,delivery_data,notes,start_at,expires_at,delivered_at").eq("order_id",order.id).order("delivered_at",{ascending:false});
   if(fulfillmentError){console.error("fulfillment lookup failed",fulfillmentError);return reply({error:"Data pengiriman belum dapat dimuat."},500);}
   return reply({order:{order_code:order.order_code,customer_name:order.customer_name,customer_phone:order.customer_phone,items:Array.isArray(order.items)?order.items:[],subtotal:order.subtotal,total_amount:order.total_amount,status:order.status,fulfillment_status:order.fulfillment_status,payment_type:order.payment_type,payment_status:order.payment_status,payment_proof_path:order.payment_proof_path,payment_proof_uploaded_at:order.payment_proof_uploaded_at,created_at:order.created_at,updated_at:order.updated_at,paid_at:order.paid_at,payment_url:order.status==="pending"?order.payment_url:null,fulfillments:fulfillments||[]}});
