@@ -47,6 +47,21 @@ begin
     raise exception using errcode = '22023', message = 'Invalid fulfillment input';
   end if;
 
+  -- Validate the patch shape and keep duration consistent with the fulfillment row.
+  if exists (
+    select 1
+      from jsonb_object_keys(p_item_patch) as patch_keys(key)
+     where key not in ('variant_id', 'variant_name', 'duration_days')
+  )
+     or not (p_item_patch ? 'duration_days')
+     or jsonb_typeof(p_item_patch -> 'duration_days') <> 'number'
+     or (p_item_patch ->> 'duration_days') !~ '^[0-9]+$'
+     or (p_item_patch ->> 'duration_days')::numeric <> p_duration_days
+     or (p_item_patch ? 'variant_id' and jsonb_typeof(p_item_patch -> 'variant_id') <> 'string')
+     or (p_item_patch ? 'variant_name' and jsonb_typeof(p_item_patch -> 'variant_name') <> 'string') then
+    raise exception using errcode = '22023', message = 'Invalid item snapshot patch';
+  end if;
+
   -- Serialize every fulfillment operation for the same order.
   select *
     into v_order
@@ -74,12 +89,7 @@ begin
   if jsonb_typeof(v_current_item) <> 'object' then
     raise exception using errcode = '22023', message = 'Invalid order item';
   end if;
-  if exists (
-    select 1 from jsonb_object_keys(p_item_patch) as patch_key
-    where patch_key not in ('variant_id', 'variant_name', 'duration_days')
-  ) then
-    raise exception using errcode = '22023', message = 'Invalid item snapshot patch';
-  end if;
+
   v_updated_items := jsonb_set(
     v_order.items,
     array[p_item_index::text],
