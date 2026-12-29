@@ -149,4 +149,38 @@ begin
 end
 $$;
 
+
+-- RPC must be callable by service_role only.
+do $
+declare
+  v_signature regprocedure := 'public.store_admin_save_fulfillment_atomic(uuid,integer,jsonb,bigint,text,integer,integer,text,text,text,uuid,boolean)'::regprocedure;
+begin
+  if has_function_privilege('anon', v_signature, 'EXECUTE')
+     or has_function_privilege('authenticated', v_signature, 'EXECUTE') then
+    raise exception 'RPC must not be executable by anon or authenticated';
+  end if;
+  if not has_function_privilege('service_role', v_signature, 'EXECUTE') then
+    raise exception 'service_role must be able to execute RPC';
+  end if;
+end
+$;
+
+-- Even if called directly in a test session, non-service JWT roles are rejected.
+select set_config('request.jwt.claim.role', 'authenticated', false);
+do $
+begin
+  begin
+    perform public.store_admin_save_fulfillment_atomic(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 0,
+      '{"duration_days":30}'::jsonb,
+      null, 'Item A', 1, 30, 'manual', 'DENIED', null,
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', false
+    );
+    raise exception 'Expected non-service role to be rejected';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$;
+
 commit;
