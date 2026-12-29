@@ -393,14 +393,16 @@ export default function App(){
    <div className="space-y-3">
     {[{q:"Apakah semua aplikasi premium di sini bergaransi penuh?",a:"Garansi dan ketentuan bantuan mengikuti informasi pada masing-masing produk. Silakan periksa detail produk sebelum membeli. Jika ada hal yang belum jelas, hubungi admin sebelum melakukan pemesanan."},{q:"Bagaimana proses pengiriman akun setelah pembayaran?",a:"Setelah pembayaran terkonfirmasi, pesanan akan diproses sesuai keterangan dan estimasi pada produk. Informasi akun atau instruksi penggunaan dikirim melalui kanal yang tercantum pada pesanan."},{q:"Apakah akun premium di sini legal dan aman digunakan?",a:"Setiap produk memiliki ketentuan penggunaan masing-masing. Baca deskripsi, batasan perangkat, dan aturan layanan sebelum membeli. Gunakan produk sesuai ketentuan penyedia layanan."},{q:"Saya tidak punya rekening bank, apakah bisa bayar pakai e-wallet?",a:"Bisa jika metode e-wallet tersedia pada halaman pembayaran. Pilihan metode yang tampil mengikuti kanal pembayaran yang sedang aktif."},{q:"Bagaimana kalau terjadi kendala di tengah jalan?",a:"Jangan khawatir. Siapkan nomor pesanan dan bukti pembayaran, lalu hubungi CS melalui WhatsApp agar tim kami dapat membantu memeriksa kendalanya."}].map((x,i)=><div key={x.q} className={"faq-item overflow-hidden rounded-[22px] border border-white/10 bg-[#11182a] "+(faqOpen===i?"is-open":"")}><button onClick={()=>setFaqOpen(faqOpen===i?null:i)} aria-expanded={faqOpen===i} className="faq-question flex w-full items-center justify-between gap-4 p-5 text-left text-sm font-bold sm:p-6 sm:text-base"><span>{x.q}</span><span className="faq-chevron grid h-10 w-10 shrink-0 place-items-center rounded-full"><ChevronDown size={19} strokeWidth={2.4}/></span></button>{faqOpen===i&&<p className="faq-answer border-t border-white/10 px-5 py-4 text-sm leading-6 text-slate-400 sm:px-6">{x.a}</p>}</div>)}
    </div>
-   <div className="faq-contact-card mt-7 flex flex-col gap-5 rounded-[24px] border border-emerald-300/20 p-5 sm:flex-row sm:items-start sm:p-7">
-    <div className="faq-headset-wrap relative grid h-[74px] w-[74px] shrink-0 place-items-center self-start rounded-[22px] border border-white/10 bg-white/[.06]"><Headphones size={34} strokeWidth={1.8}/><span className="faq-online-dot"/></div>
-    <div className="min-w-0 flex-1">
-     <h3 className="text-lg font-extrabold">Butuh bantuan langsung?</h3>
-     <div className="mt-2 inline-flex rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-300">CS Online · Respon Cepat</div>
-     <p className="mt-2 text-sm leading-6 text-slate-300 sm:text-base">Tim CS kami siap membantu kendala pesanan &amp; klaim garansi via WhatsApp.</p>
-     <a href={`https://wa.me/6287892127930?text=${encodeURIComponent("Halo Admin Bangnet Store, saya membutuhkan bantuan terkait pesanan.")}`} target="_blank" rel="noreferrer" className="faq-contact-button mt-5 flex w-full items-center justify-center gap-3 rounded-2xl px-5 py-4 text-sm font-extrabold">Chat Admin WhatsApp <ArrowRight size={19}/></a>
+   <div className="faq-contact-card mt-7 rounded-[24px] border border-emerald-300/20 p-5 sm:p-6">
+    <div className="faq-contact-top flex items-start gap-5">
+     <div className="faq-headset-wrap relative grid h-[74px] w-[74px] shrink-0 place-items-center rounded-[22px] border border-white/10 bg-white/[.06]"><Headphones size={34} strokeWidth={1.8}/><span className="faq-online-dot"/></div>
+     <div className="min-w-0 flex-1">
+      <h3 className="text-lg font-extrabold">Butuh bantuan langsung?</h3>
+      <div className="mt-2 inline-flex rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-300">CS Online · Respon Cepat</div>
+      <p className="mt-2 text-sm leading-6 text-slate-300 sm:text-base">Tim CS kami siap membantu kendala pesanan &amp; klaim garansi via WhatsApp.</p>
+     </div>
     </div>
+    <a href={`https://wa.me/6287892127930?text=${encodeURIComponent("Halo Admin Bangnet Store, saya membutuhkan bantuan terkait pesanan.")}`} target="_blank" rel="noreferrer" className="faq-contact-button mt-7 flex w-full items-center justify-center gap-3 rounded-2xl px-5 py-4 text-sm font-extrabold">Chat Admin WhatsApp <ArrowRight size={19}/></a>
    </div>
   </div>
  </section>
