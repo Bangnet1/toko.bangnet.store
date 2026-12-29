@@ -15,7 +15,7 @@ const reply = (data: unknown, status = 200) =>
     headers: { ...cors, "Content-Type": "application/json" },
   });
 
-const digits = (value: string) => value.replace(/\\D/g, "");
+const digits = (value: string) => value.replace(/\D/g, "");
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
