@@ -21,7 +21,8 @@ jobs:
       - name: Format check
         run: deno fmt supabase/functions/store-order-status
       - name: Lint
-        run: deno lint supabase/functions/store-order-status
+        working-directory: supabase/functions/store-order-status
+        run: deno lint
       - name: Unit tests
         run: deno test supabase/functions/store-order-status/access_test.ts
       - name: Type check
