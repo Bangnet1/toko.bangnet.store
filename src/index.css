@@ -880,3 +880,12 @@ html.light-mode body section.steps-section .steps-card-top{color:#17243b}
   margin-top:12px!important;
  }
 }
+
+
+/* Remove the moving white/light beam from the three ordering cards.
+   Keep the sequential cyan-blue-purple border glow and arrow styling. */
+.steps-card::before{
+ display:none!important;
+ animation:none!important;
+ background:none!important;
+}
