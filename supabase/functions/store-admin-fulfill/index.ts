@@ -11,9 +11,45 @@ Deno.serve(async(req:Request)=>{
   const auth=createClient(url,anonKey,{auth:{persistSession:false}}),token=authorization.slice(7).trim();
   const {data:authData,error:authError}=await auth.auth.getUser(token);
   if(authError||!authData.user||authData.user.email?.toLowerCase()!=="bangunwicaksono553@gmail.com")return reply({error:"Akses hanya untuk administrator toko."},403);
-  const body=await req.json(),orderId=String(body.order_id||""),itemIndex=Number(body.item_index),deliveryType=String(body.delivery_type||"voucher_code"),deliveryData=String(body.delivery_data||"").trim().slice(0,10000),notes=String(body.notes||"").trim().slice(0,1000);
-  if(!orderId||!Number.isInteger(itemIndex)||itemIndex<0||!deliveryData)return reply({error:"Data pengiriman belum lengkap."},400);
-  if(!["voucher_code","serial_number","account","manual"].includes(deliveryType))return reply({error:"Jenis pengiriman tidak valid."},400);
+  const MAX_BODY_BYTES=16*1024;
+  const declaredLength=Number(req.headers.get("content-length")||"0");
+  if(declaredLength>MAX_BODY_BYTES)return reply({error:"Ukuran permintaan terlalu besar."},413);
+  if(!req.body)return reply({error:"Body permintaan wajib diisi."},400);
+  const reader=req.body.getReader(),chunks:Uint8Array[]=[];
+  let totalBytes=0;
+  try{
+   while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    totalBytes+=value.byteLength;
+    if(totalBytes>MAX_BODY_BYTES){
+     await reader.cancel();
+     return reply({error:"Ukuran permintaan terlalu besar."},413);
+    }
+    chunks.push(value);
+   }
+  }finally{reader.releaseLock();}
+  const rawBody=new Uint8Array(totalBytes);
+  let offset=0;
+  for(const chunk of chunks){rawBody.set(chunk,offset);offset+=chunk.byteLength;}
+  let body:Record<string,unknown>;
+  try{
+   const parsed:unknown=JSON.parse(new TextDecoder().decode(rawBody));
+   if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return reply({error:"Format body permintaan tidak valid."},400);
+   body=parsed as Record<string,unknown>;
+  }catch{return reply({error:"JSON permintaan tidak valid."},400);}
+  const orderId=typeof body.order_id==="string"?body.order_id.trim():"";
+  const itemIndex=body.item_index;
+  const deliveryType=body.delivery_type===undefined?"voucher_code":body.delivery_type;
+  const deliveryData=typeof body.delivery_data==="string"?body.delivery_data.trim():"";
+  const notes=body.notes===undefined?"":typeof body.notes==="string"?body.notes.trim():null;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)||
+     typeof itemIndex!=="number"||!Number.isSafeInteger(itemIndex)||itemIndex<0||
+     typeof deliveryType!=="string"||!["voucher_code","serial_number","account","manual"].includes(deliveryType)||
+     !deliveryData||deliveryData.length>10000||notes===null||notes.length>1000||
+     (body.resend!==undefined&&typeof body.resend!=="boolean")){
+   return reply({error:"Data pengiriman tidak valid atau melebihi batas."},400);
+  }
   const db=createClient(url,serviceKey,{auth:{persistSession:false}});
   const {data:order,error}=await db.from("store_orders").select("id,status,items,fulfillment_status").eq("id",orderId).maybeSingle();
   if(error||!order)return reply({error:"Pesanan tidak ditemukan."},404);
