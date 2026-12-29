@@ -149,4 +149,4 @@ begin
 end
 $$;
 
-rollback;
+commit;
