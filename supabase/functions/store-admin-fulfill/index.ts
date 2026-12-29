@@ -69,9 +69,10 @@ Deno.serve(async(req:Request)=>{
    created_by:authData.user.id,updated_at:start.toISOString()
   },{onConflict:"order_id,item_index"});
   if(saveError){console.error("fulfillment save failed",saveError);return reply({error:"Gagal menyimpan data pengiriman."},500);}
-  const {count,error:countError}=await db.from("store_fulfillments").select("id",{count:"exact",head:true}).eq("order_id",order.id);
+  const {data:fulfillmentRows,error:countError}=await db.from("store_fulfillments").select("item_index").eq("order_id",order.id);
   if(countError)return reply({error:"Data tersimpan, tetapi status pengiriman belum dapat diperbarui."},500);
-  const delivered=(count||0)>=items.length;
+  const fulfilledIndexes=new Set((fulfillmentRows||[]).map((row:any)=>Number(row.item_index)));
+  const delivered=items.length>0&&items.every((_entry:any,index:number)=>fulfilledIndexes.has(index));
   const {error:updateError}=await db.from("store_orders").update({fulfillment_status:delivered?"delivered":"partially_delivered",updated_at:new Date().toISOString()}).eq("id",order.id);
   if(updateError)return reply({error:"Data tersimpan, tetapi status pesanan belum dapat diperbarui."},500);
   return reply({success:true,fulfillment_status:delivered?"delivered":"partially_delivered",duration_days:duration,expires_at:expires?.toISOString()||null});
