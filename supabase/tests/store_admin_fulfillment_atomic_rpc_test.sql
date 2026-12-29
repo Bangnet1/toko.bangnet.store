@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP on
+begin;
 
 -- Disposable PostgreSQL schema for exercising the migration in CI.
 do $$
