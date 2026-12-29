@@ -33,10 +33,11 @@ begin
 
   if p_order_id is null
      or p_item_index is null or p_item_index < 0
-     or jsonb_typeof(p_updated_items) <> 'array'
+     or p_updated_items is null or jsonb_typeof(p_updated_items) <> 'array'
      or p_quantity is null or p_quantity <= 0
      or p_duration_days is null or p_duration_days < 0
-     or p_delivery_type not in ('voucher_code', 'serial_number', 'account', 'manual')
+     or p_delivery_type is null or p_delivery_type not in ('voucher_code', 'serial_number', 'account', 'manual')
+     or nullif(btrim(coalesce(p_product_name, '')), '') is null
      or nullif(btrim(coalesce(p_delivery_data, '')), '') is null
      or char_length(btrim(p_delivery_data)) > 10000
      or char_length(btrim(coalesce(p_notes, ''))) > 1000
