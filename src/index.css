@@ -682,3 +682,11 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
 .flash-sale-card{white-space:normal;user-select:none;-webkit-user-select:none;}
 @media(min-width:640px){.flash-sale-track{gap:12px}}
 @media(prefers-reduced-motion:reduce){.flash-sale-card{transition:none}}
+
+/* Keep the WhatsApp support button clearly above the fixed mobile navigation. */
+@media(max-width:767px){
+ .whatsapp-support{
+  bottom:calc(66px + env(safe-area-inset-bottom, 0px) + 18px)!important;
+  z-index:120!important;
+ }
+}
