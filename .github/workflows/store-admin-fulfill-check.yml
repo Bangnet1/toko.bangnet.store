@@ -21,3 +21,6 @@ jobs:
       - name: Type check
         working-directory: supabase/functions/store-admin-fulfill
         run: deno check --node-modules-dir=auto index.ts
+      - name: Request validation tests
+        working-directory: supabase/functions/store-admin-fulfill
+        run: deno test --node-modules-dir=auto request_validation_test.ts
