@@ -30,12 +30,18 @@ fulfill_item() {
   psql -v ON_ERROR_STOP=1 -X -q -c "$sql"
 }
 
-# Launch both calls without waiting for the first to finish. The RPC's order-row
-# FOR UPDATE lock must serialize them and merge each patch into the latest row.
+# Hold the target order lock briefly so both RPC sessions queue behind it.
+# This makes lock contention deterministic instead of relying on scheduler timing.
+psql -v ON_ERROR_STOP=1 -X -q -c "BEGIN; SELECT id FROM public.store_orders WHERE id = '$ORDER_ID' FOR UPDATE; SELECT pg_sleep(1); COMMIT;" >/tmp/fulfillment-lock.log 2>&1 &
+lock_pid=$!
+sleep 0.2
+
+# Launch both calls while the blocker holds the order row lock.
 fulfill_item 0 "concurrent-a" "Concurrent A" "DATA-A" > /tmp/fulfillment-a.log 2>&1 &
 pid_a=$!
 fulfill_item 1 "concurrent-b" "Concurrent B" "DATA-B" > /tmp/fulfillment-b.log 2>&1 &
 pid_b=$!
+wait "$lock_pid"
 
 status=0
 wait "$pid_a" || status=1
