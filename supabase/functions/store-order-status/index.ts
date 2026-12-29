@@ -30,8 +30,10 @@ Deno.serve(async (req: Request) => {
     const orderCode = String(body.order_code || "").trim().toUpperCase();
     const phone = digits(String(body.customer_phone || ""));
 
-    if (!/^BN-[A-F0-9]{10}$/.test(orderCode) || phone.length < 8 ||
-      phone.length > 16) {
+    if (
+      !/^BN-[A-F0-9]{10}$/.test(orderCode) || phone.length < 8 ||
+      phone.length > 16
+    ) {
       return reply({
         error: "Kode pesanan atau nomor WhatsApp tidak valid.",
       }, 400);
@@ -106,14 +108,16 @@ Deno.serve(async (req: Request) => {
     }
     if (!order || digits(String(order.customer_phone || "")) !== phone) {
       return reply({
-        error: "Pesanan tidak ditemukan. Periksa kembali kode pesanan dan nomor WhatsApp.",
+        error:
+          "Pesanan tidak ditemukan. Periksa kembali kode pesanan dan nomor WhatsApp.",
       }, 404);
     }
 
     // A valid session is not sufficient: authenticated callers must own it.
     if (!canAccessOrder(authenticatedUserId, order.customer_user_id)) {
       return reply({
-        error: "Pesanan tidak ditemukan. Periksa kembali akun dan data pesanan.",
+        error:
+          "Pesanan tidak ditemukan. Periksa kembali akun dan data pesanan.",
       }, 404);
     }
 
