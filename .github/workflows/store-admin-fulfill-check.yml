@@ -2,7 +2,7 @@ name: Admin Fulfillment checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, security/track-admin-fulfill-baseline, security/fix-fulfillment-completion-check]
     paths:
       - "supabase/functions/store-admin-fulfill/**"
       - ".github/workflows/store-admin-fulfill-check.yml"
