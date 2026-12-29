@@ -671,3 +671,13 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
 .store-bottom-nav-item.is-active::before{position:absolute;top:0;left:50%;width:28px;height:2px;border-radius:0 0 3px 3px;background:#65d9cc;content:"";transform:translateX(-50%)}
 .store-bottom-nav-item:focus-visible{outline:2px solid #65d9cc;outline-offset:-4px;border-radius:10px}
 @media(min-width:768px){.store-bottom-nav{display:none}}
+
+
+/* Sticky catalogue search and restrained flash-sale rail */
+.store-search-dock{background:rgba(10,18,34,.96);box-shadow:0 8px 22px rgba(0,0,0,.18)}
+.flash-sale-viewport{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent);}
+.flash-sale-track{display:flex;width:max-content;gap:12px;animation:bangnet-flash-marquee 34s linear infinite;}
+.flash-sale-viewport:hover .flash-sale-track,.flash-sale-viewport:focus-within .flash-sale-track{animation-play-state:paused}
+.flash-sale-card{white-space:normal}
+@keyframes bangnet-flash-marquee{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 6px))}}
+@media(prefers-reduced-motion:reduce){.flash-sale-track{animation:none}}
