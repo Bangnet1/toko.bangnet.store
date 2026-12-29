@@ -51,6 +51,7 @@ export default function App(){
  useEffect(()=>{const update=()=>{const field=document.getElementById("catalog-search");if(!field){setShowFloatingSearch(false);return;}const rect=field.getBoundingClientRect();setShowFloatingSearch(rect.bottom<0);};update();window.addEventListener("scroll",update,{passive:true});window.addEventListener("resize",update);return()=>{window.removeEventListener("scroll",update);window.removeEventListener("resize",update);};},[]);
  const activeView=reviewTarget?"review":selectedCustomerOrder?"order-detail":(checkout||manualOrder)?"checkout":drawer?"cart":accountOpen?"account":trackingOpen?"tracking":historyOpen?"history":detailProduct?"product":"home";
  const skipHistoryEffectRef=useRef(false),sharedProductHandledRef=useRef(false);const [shareCopied,setShareCopied]=useState(false);
+ useEffect(()=>{if(!db)return;let mounted=true;const {data:{subscription}}=db.auth.onAuthStateChange((_event,session)=>{if(!mounted)return;setUser(session?.user??null);if(!session)setCustomerOrders([]);});void db.auth.getSession().then(({data,error})=>{if(mounted&&!error)setUser(data.session?.user??null);});return()=>{mounted=false;subscription.unsubscribe();};},[]);
  useEffect(()=>{
   const existing=window.history.state&&typeof window.history.state==="object"?window.history.state:{};
   if(!existing.bangnetView)window.history.replaceState({...existing,bangnetView:activeView,previousView:null},"",window.location.href);
