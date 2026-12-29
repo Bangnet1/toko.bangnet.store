@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://toko.bangnet.store",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -75,9 +75,8 @@ async function createPayment(req: Request) {
   const customerName = String(body.customer_name || "").trim().slice(0, 100);
   const customerPhone = String(body.customer_phone || "").replace(/[^0-9+]/g, "").slice(0, 20);
   const items = Array.isArray(body.items) ? body.items : [];
-  const voucherCode = String(body.voucher_code || "").trim().toUpperCase();
   const voucherCode = String(body.voucher_code || "").trim().toUpperCase() || null;
-  if (customerName.length < 2 || customerPhone.replace(/\\D/g, "").length < 8 || items.length < 1 || items.length > 20) {
+  if (customerName.length < 2 || customerPhone.replace(/\D/g, "").length < 8 || items.length < 1 || items.length > 20) {
     return reply({ error: "Data checkout tidak valid." }, 400);
   }
 
