@@ -675,9 +675,10 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
 
 /* Sticky catalogue search and restrained flash-sale rail */
 .store-search-dock{background:rgba(10,18,34,.96);box-shadow:0 8px 22px rgba(0,0,0,.18)}
-.flash-sale-viewport{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent);}
-.flash-sale-track{display:flex;width:max-content;gap:12px;animation:bangnet-flash-marquee 34s linear infinite;}
-.flash-sale-viewport:hover .flash-sale-track,.flash-sale-viewport:focus-within .flash-sale-track{animation-play-state:paused}
-.flash-sale-card{white-space:normal}
-@keyframes bangnet-flash-marquee{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 6px))}}
-@media(prefers-reduced-motion:reduce){.flash-sale-track{animation:none}}
+.flash-sale-viewport{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;cursor:grab;-webkit-overflow-scrolling:touch;}
+.flash-sale-viewport::-webkit-scrollbar{display:none}
+.flash-sale-viewport:active{cursor:grabbing}
+.flash-sale-track{display:flex;width:max-content;gap:10px;padding:1px 1px 4px;}
+.flash-sale-card{white-space:normal;user-select:none;-webkit-user-select:none;}
+@media(min-width:640px){.flash-sale-track{gap:12px}}
+@media(prefers-reduced-motion:reduce){.flash-sale-card{transition:none}}
