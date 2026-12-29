@@ -59,8 +59,10 @@ Deno.serve(async (req: Request) => {
       const { data: authData, error: authError } = await db.auth.getUser(
         authorization.slice(7).trim(),
       );
-      authenticatedCustomer = !authError && Boolean(authData.user);
-      authenticatedUserId = authenticatedCustomer ? authData.user.id : null;
+      if (!authError && authData.user) {
+        authenticatedCustomer = true;
+        authenticatedUserId = authData.user.id;
+      }
     }
 
     if (!authenticatedCustomer) {
