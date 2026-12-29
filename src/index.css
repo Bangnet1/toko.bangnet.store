@@ -690,3 +690,58 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
   z-index:120!important;
  }
 }
+
+
+/* Three-step ordering cards: slow neon flow from left to right */
+.steps-track{align-items:stretch}
+.steps-card{
+ position:relative;isolation:isolate;
+ min-height:0;
+ border-color:rgba(148,163,184,.28)!important;
+ background:linear-gradient(145deg,rgba(18,30,53,.96),rgba(10,19,37,.98))!important;
+ box-shadow:inset 0 0 22px rgba(30,64,110,.08),0 8px 24px rgba(0,0,0,.16);
+ transition:transform .35s ease,border-color .35s ease;
+}
+.steps-card::before{
+ content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+ background:linear-gradient(110deg,transparent 8%,rgba(34,211,238,.04) 28%,rgba(59,130,246,.13) 50%,rgba(168,85,247,.14) 72%,transparent 94%);
+ background-size:240% 100%;background-position:0% 50%;
+ animation:steps-neon-flow 18s ease-in-out infinite;
+ pointer-events:none;
+}
+.steps-card::after{
+ content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:0 0 inherit inherit;
+ background:linear-gradient(90deg,#22d3ee,#3b82f6,#a855f7);
+ background-size:220% 100%;background-position:0% 50%;
+ opacity:.9;animation:steps-neon-flow 18s ease-in-out infinite;
+}
+.steps-card-01::before,.steps-card-01::after{animation-delay:0s}
+.steps-card-02::before,.steps-card-02::after{animation-delay:-6s}
+.steps-card-03::before,.steps-card-03::after{animation-delay:-12s}
+.steps-card-top{color:#f8fafc}
+.steps-icon{color:#e0f2fe;box-shadow:0 0 18px rgba(34,211,238,.12)}
+.steps-card-01 .steps-icon{background:rgba(6,182,212,.18);color:#67e8f9}
+.steps-card-02 .steps-icon{background:rgba(59,130,246,.2);color:#93c5fd}
+.steps-card-03 .steps-icon{background:rgba(168,85,247,.2);color:#d8b4fe}
+@keyframes steps-neon-flow{
+ 0%,100%{background-position:0% 50%;filter:brightness(.9)}
+ 50%{background-position:100% 50%;filter:brightness(1.3)}
+}
+@media(min-width:768px){
+ .steps-card{min-height:210px}
+ .steps-card:hover{transform:translateY(-3px)}
+}
+@media(max-width:767px){
+ .steps-card{border-radius:17px!important;padding:10px!important}
+ .steps-card h3{min-height:2.5em}
+ .steps-card p{font-size:9px!important;line-height:1.45!important}
+ .steps-card::after{height:2px}
+}
+html.light-mode body section.steps-section .steps-card{
+ background:linear-gradient(145deg,#fff,#f7f8ff)!important;
+ border-color:#cbd8eb!important;
+}
+html.light-mode body section.steps-section .steps-card-top{color:#17243b}
+@media(prefers-reduced-motion:reduce){
+ .steps-card::before,.steps-card::after{animation:none!important}
+}
