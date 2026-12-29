@@ -5,6 +5,7 @@ on:
     branches: [main, security/track-admin-fulfill-baseline, security/fix-fulfillment-completion-check, security/harden-fulfillment-request-validation-v2, security/atomic-admin-fulfillment-rpc]
     paths:
       - "supabase/functions/store-admin-fulfill/**"
+      - "supabase/migrations/*store_admin_fulfillment_atomic_rpc.sql"
       - ".github/workflows/store-admin-fulfill-check.yml"
 
 permissions:
