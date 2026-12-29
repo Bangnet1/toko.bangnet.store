@@ -21,10 +21,30 @@ $$;
 
 create table public.store_orders (
   id uuid primary key,
+  order_code text,
+  customer_name text,
+  customer_phone text,
   status text not null,
   items jsonb not null,
+  subtotal bigint,
+  total_amount bigint,
+  payment_provider text,
+  midtrans_order_id text,
+  midtrans_token text,
+  payment_url text,
+  payment_type text,
+  payment_status text,
+  payment_status_code text,
+  paid_at timestamptz,
+  stock_released boolean,
+  created_at timestamptz,
+  updated_at timestamptz,
+  customer_user_id uuid,
   fulfillment_status text,
-  updated_at timestamptz
+  payment_proof_path text,
+  payment_proof_uploaded_at timestamptz,
+  voucher_code text,
+  discount_amount bigint
 );
 
 create table public.store_fulfillments (
@@ -50,12 +70,20 @@ create table public.store_fulfillments (
 
 select set_config('request.jwt.claim.role', 'service_role', false);
 
-insert into public.store_orders (id, status, items, fulfillment_status)
-values (
+insert into public.store_orders (
+  id, order_code, customer_name, customer_phone, status, items,
+  subtotal, total_amount, payment_provider, midtrans_order_id, midtrans_token,
+  payment_url, payment_type, payment_status, payment_status_code, paid_at,
+  stock_released, created_at, updated_at, customer_user_id, fulfillment_status,
+  payment_proof_path, payment_proof_uploaded_at, voucher_code, discount_amount
+) values (
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'paid',
+  'ORD-SALES-KEEP-001', 'Customer Test', '081234567890', 'paid',
   '[{"name":"Item A","quantity":1},{"name":"Item B","quantity":1}]'::jsonb,
-  null
+  150000, 145000, 'midtrans', 'MID-KEEP-001', 'TOKEN-KEEP-001',
+  'https://payment.example/keep', 'qris', 'settlement', '200', now(),
+  true, now(), now(), 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', null,
+  'proof/keep.png', now(), 'VOUCHER-KEEP', 5000
 );
 
 do $$
@@ -113,6 +141,27 @@ begin
        where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'v-b' then
     raise exception 'Per-item snapshot patch was not preserved';
   end if;
+  if (select order_code <> 'ORD-SALES-KEEP-001'
+       or customer_name <> 'Customer Test'
+       or customer_phone <> '081234567890'
+       or subtotal <> 150000
+       or total_amount <> 145000
+       or payment_provider <> 'midtrans'
+       or midtrans_order_id <> 'MID-KEEP-001'
+       or midtrans_token <> 'TOKEN-KEEP-001'
+       or payment_url <> 'https://payment.example/keep'
+       or payment_type <> 'qris'
+       or payment_status <> 'settlement'
+       or payment_status_code <> '200'
+       or stock_released is distinct from true
+       or payment_proof_path <> 'proof/keep.png'
+       or voucher_code <> 'VOUCHER-KEEP'
+       or discount_amount <> 5000
+     from public.store_orders
+     where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') then
+    raise exception 'Sales, payment, voucher, or stock fields were modified by fulfillment RPC';
+  end if;
+
 
   -- Mismatched patch duration must be rejected.
   begin
