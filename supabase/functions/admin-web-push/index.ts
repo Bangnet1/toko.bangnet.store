@@ -1,5 +1,5 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-import webpush from "npm:web-push@3.6.7";
+import { createClient } from "@supabase/supabase-js";
+import webpush from "web-push";
 
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_TITLE_LENGTH = 120;
