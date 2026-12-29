@@ -151,7 +151,7 @@ $$;
 
 
 -- RPC must be callable by service_role only.
-do $
+do $perm$
 declare
   v_signature regprocedure := 'public.store_admin_save_fulfillment_atomic(uuid,integer,jsonb,bigint,text,integer,integer,text,text,text,uuid,boolean)'::regprocedure;
 begin
@@ -163,11 +163,11 @@ begin
     raise exception 'service_role must be able to execute RPC';
   end if;
 end
-$;
+$perm$;
 
 -- Even if called directly in a test session, non-service JWT roles are rejected.
 select set_config('request.jwt.claim.role', 'authenticated', false);
-do $
+do $rolecheck$
 begin
   begin
     perform public.store_admin_save_fulfillment_atomic(
@@ -181,6 +181,6 @@ begin
     null;
   end;
 end
-$;
+$rolecheck$;
 
 commit;
