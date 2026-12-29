@@ -2,9 +2,12 @@ name: Admin Fulfillment checks
 
 on:
   pull_request:
-    branches: [main, security/track-admin-fulfill-baseline, security/fix-fulfillment-completion-check, security/harden-fulfillment-request-validation-v2]
+    branches: [main, security/track-admin-fulfill-baseline, security/fix-fulfillment-completion-check, security/harden-fulfillment-request-validation-v2, security/atomic-admin-fulfillment-rpc]
     paths:
       - "supabase/functions/store-admin-fulfill/**"
+      - "supabase/migrations/*store_admin_fulfillment_atomic_rpc.sql"
+      - "supabase/tests/store_admin_fulfillment_atomic_rpc_test.sql"
+      - "supabase/tests/store_admin_fulfillment_concurrency_test.sh"
       - ".github/workflows/store-admin-fulfill-check.yml"
 
 permissions:
@@ -13,6 +16,19 @@ permissions:
 jobs:
   deno-check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
@@ -24,3 +40,10 @@ jobs:
       - name: Request validation tests
         working-directory: supabase/functions/store-admin-fulfill
         run: deno test --node-modules-dir=auto request_validation_test.ts
+      - name: Atomic RPC migration integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d postgres -f supabase/tests/store_admin_fulfillment_atomic_rpc_test.sql
+      - name: Concurrent fulfillment RPC test
+        run: bash supabase/tests/store_admin_fulfillment_concurrency_test.sh

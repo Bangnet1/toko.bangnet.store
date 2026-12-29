@@ -81,28 +81,29 @@ Deno.serve(async(req:Request)=>{
    // A selected variant with zero days intentionally represents an unlimited package.
    duration=0;
   }
-  const {data:previousFulfillment,error:previousError}=await db.from("store_fulfillments").select("start_at,expires_at,delivered_at").eq("order_id",order.id).eq("item_index",itemIndex).maybeSingle();
-  if(previousError)return reply({error:"Data pengiriman sebelumnya gagal dimuat."},500);
-  const isResend=validated.resend&&!!previousFulfillment;
-  const start=isResend&&previousFulfillment.start_at?new Date(previousFulfillment.start_at):new Date();
-  const expires=isResend?(previousFulfillment.expires_at?new Date(previousFulfillment.expires_at):null):(duration>0?new Date(start.getTime()+duration*86400000):null);
-  const deliveredAt=isResend&&previousFulfillment.delivered_at?previousFulfillment.delivered_at:start.toISOString();
-  const updatedItems=items.map((entry:any,index:number)=>index===itemIndex?{...entry,...(variantId?{variant_id:variantId}:{}),...(variantName?{variant_name:variantName}:{}),duration_days:duration}:entry);
-  const {error:snapshotError}=await db.from("store_orders").update({items:updatedItems,updated_at:start.toISOString()}).eq("id",order.id);
-  if(snapshotError){console.error("order variant snapshot update failed",snapshotError);return reply({error:"Gagal menyimpan masa aktif varian pada riwayat pesanan."},500);}
-  const {error:saveError}=await db.from("store_fulfillments").upsert({
-   order_id:order.id,item_index:itemIndex,product_id:item.product_id||null,product_name:String(item.name||"Produk"),
-   quantity:Number(item.quantity||1),duration_days:duration,delivery_type:deliveryType,delivery_data:deliveryData,
-   notes:notes||null,start_at:start.toISOString(),expires_at:expires?.toISOString()||null,delivered_at:deliveredAt,
-   created_by:authData.user.id,updated_at:start.toISOString()
-  },{onConflict:"order_id,item_index"});
-  if(saveError){console.error("fulfillment save failed",saveError);return reply({error:"Gagal menyimpan data pengiriman."},500);}
-  const {data:fulfillmentRows,error:countError}=await db.from("store_fulfillments").select("item_index").eq("order_id",order.id);
-  if(countError)return reply({error:"Data tersimpan, tetapi status pengiriman belum dapat diperbarui."},500);
-  const fulfilledIndexes=new Set((fulfillmentRows||[]).map((row:any)=>Number(row.item_index)));
-  const delivered=items.length>0&&items.every((_entry:any,index:number)=>fulfilledIndexes.has(index));
-  const {error:updateError}=await db.from("store_orders").update({fulfillment_status:delivered?"delivered":"partially_delivered",updated_at:new Date().toISOString()}).eq("id",order.id);
-  if(updateError)return reply({error:"Data tersimpan, tetapi status pesanan belum dapat diperbarui."},500);
-  return reply({success:true,fulfillment_status:delivered?"delivered":"partially_delivered",duration_days:duration,expires_at:expires?.toISOString()||null});
+  const itemPatch:Record<string,unknown>={duration_days:duration};
+  if(variantId)itemPatch.variant_id=variantId;
+  if(variantName)itemPatch.variant_name=variantName;
+  const {data:result,error:saveError}=await db.rpc("store_admin_save_fulfillment_atomic",{
+   p_order_id:order.id,
+   p_item_index:itemIndex,
+   p_item_patch:itemPatch,
+   p_product_id:item.product_id||null,
+   p_product_name:String(item.name||"Produk"),
+   p_quantity:Number(item.quantity||1),
+   p_duration_days:duration,
+   p_delivery_type:deliveryType,
+   p_delivery_data:deliveryData,
+   p_notes:notes||null,
+   p_created_by:authData.user.id,
+   p_resend:validated.resend
+  });
+  if(saveError){
+   console.error("atomic fulfillment save failed",saveError);
+   if(saveError.code==="P0002")return reply({error:"Pesanan tidak ditemukan."},404);
+   if(saveError.code==="22023")return reply({error:"Pesanan atau data pengiriman tidak valid."},409);
+   return reply({error:"Gagal menyimpan data pengiriman."},500);
+  }
+  return reply(result||{success:true});
  }catch(error){console.error("admin fulfillment error",error);return reply({error:"Permintaan pengiriman gagal diproses."},500);}
 });
