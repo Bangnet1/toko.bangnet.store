@@ -212,7 +212,8 @@ export default function App(){
  async function customerAuth(){
   if(!db){setMessage("Layanan pendaftaran belum terhubung. Coba beberapa saat lagi.");return;}
   const normalizedEmail=authEmail.trim().toLowerCase();
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){setMessage("Masukkan alamat email yang valid.");return;}
+  const loginLooksLikePhone=/^\+?[0-9\s().-]+$/.test(normalizedEmail)&&normalizedEmail.replace(/\D/g,"").length>=9&&normalizedEmail.replace(/\D/g,"").length<=15;
+  if(authMode==="login"?!loginLooksLikePhone&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail):!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){setMessage(authMode==="login"?"Masukkan email atau nomor HP yang valid.":"Masukkan alamat email yang valid.");return;}
   if(authPassword.length<6){setMessage("Password minimal 6 karakter.");return;}
   if(authMode==="register"&&authPassword!==authConfirmPassword){setMessage("Konfirmasi password belum sama.");return;}
   if(authMode==="register"&&authName.trim().length<2){setMessage("Masukkan nama lengkap minimal 2 karakter.");return;}
