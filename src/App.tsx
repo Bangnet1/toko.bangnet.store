@@ -228,15 +228,18 @@ export default function App(){
     const digits=normalizedEmail.replace(/[^0-9]/g,"");
     const isPhone=/^\+?[0-9\s().-]+$/.test(normalizedEmail)&&digits.length>=9&&digits.length<=15;
     let result;
+    let data:any=null,error:any=null;
     if(isPhone){
-     const e164=digits.startsWith("0")?"+62"+digits.slice(1):digits.startsWith("62")?"+"+digits:"+"+digits;
-     result=await db.auth.signInWithPassword({phone:e164,password:authPassword});
+     const result=await db.functions.invoke("customer-login",{body:{identifier:normalizedEmail,password:authPassword}});
+     if(result.error||!result.data?.session){setMessage(result.data?.error||"Login gagal. Periksa nomor HP dan password.");return;}
+     const sessionResult=await db.auth.setSession({access_token:result.data.session.access_token,refresh_token:result.data.session.refresh_token});
+     data=sessionResult.data;error=sessionResult.error;
     }else{
      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){setMessage("Masukkan email atau nomor HP yang terdaftar.");return;}
-     result=await db.auth.signInWithPassword({email:normalizedEmail,password:authPassword});
+     const result=await db.auth.signInWithPassword({email:normalizedEmail,password:authPassword});
+     data=result.data;error=result.error;
     }
-    const {data,error}=result;
-    if(error){setMessage(isPhone?"Login nomor HP gagal. Pastikan nomor terdaftar dengan format +62 dan metode Phone aktif di Supabase.":"Login gagal. Periksa email dan password.");return;}
+    if(error||!data?.user){setMessage("Login gagal. Periksa email/nomor HP dan password.");return;}
     setUser(data.user);setName(String(data.user.user_metadata?.full_name||""));setPhone(String(data.user.user_metadata?.phone||""));setAccountOpen(false);setMessage("Berhasil login.");void loadCustomerOrders();
    }
   }catch(error){
