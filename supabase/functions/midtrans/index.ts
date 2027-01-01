@@ -103,7 +103,13 @@ async function createPayment(req: Request) {
     };
     const response = await fetch(midtransBase + "/snap/v1/transactions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Basic " + btoa(serverKey + ":") },
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Authorization": "Basic " + btoa(serverKey + ":"),
+        "X-Append-Notification": "https://wectusglyacjqtapyvpr.supabase.co/functions/v1/midtrans/notification",
+        "X-Append-Notification": "https://wectusglyacjqtapyvpr.supabase.co/functions/v1/midtrans/notification",
+      },
       body: JSON.stringify(payload),
     });
     const payment = await response.json().catch(() => ({}));
