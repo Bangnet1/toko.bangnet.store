@@ -168,7 +168,7 @@ async function notification(req: Request) {
   }
 
   let nextStatus: string | null = null;
-  if (trx === "settlement" || (trx === "capture" && fraud === "accept")) nextStatus = "paid";
+  if (statusCode === "200" && ((trx === "settlement" && (!fraud || fraud === "accept")) || (trx === "capture" && fraud === "accept"))) nextStatus = "paid";
   else if (trx === "expire") nextStatus = "expired";
   else if (trx === "refund") nextStatus = "refunded";
   else if (trx === "pending" || trx === "deny" || trx === "cancel") nextStatus = "pending";
