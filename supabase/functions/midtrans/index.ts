@@ -113,7 +113,6 @@ async function createPayment(req: Request) {
     }
     const { error: saveError } = await db.from("store_orders").update({
       midtrans_order_id: existing.order_code,
-      midtrans_order_id: order.order_code,
       midtrans_token: payment.token,
       payment_url: payment.redirect_url,
       payment_provider: "midtrans",
@@ -174,17 +173,20 @@ async function createPayment(req: Request) {
     });
     const payment = await response.json().catch(() => ({}));
     if (!response.ok || !payment.token || !payment.redirect_url) {
-      console.error("Midtrans Snap create transaction failed", response.status, payment.error_messages || payment);
+      const midtransError = Array.isArray(payment.error_messages) ? payment.error_messages.join("; ") : String(payment.message || payment.error_messages || "Unknown Midtrans error");
+      const fallbackReason = `Midtrans HTTP ${response.status}: ${midtransError}`.slice(0, 600);
+      console.error("Midtrans Snap create transaction failed", fallbackReason);
       await db.rpc("store_release_order_stock", { p_order_id: order.id });
       await db.from("store_orders").update({
         status: "failed",
         payment_status: "create_failed",
         updated_at: new Date().toISOString(),
       }).eq("id", order.id);
-      return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, "Midtrans gagal membuat transaksi QRIS.");
+      return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, fallbackReason);
     }
 
     const { error: saveError } = await db.from("store_orders").update({
+      midtrans_order_id: order.order_code,
       midtrans_token: payment.token,
       payment_url: payment.redirect_url,
       payment_status: "pending",
@@ -208,7 +210,7 @@ async function createPayment(req: Request) {
       payment_status: "create_failed",
       updated_at: new Date().toISOString(),
     }).eq("id", order.id);
-    return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, "Koneksi ke Midtrans bermasalah.");
+    return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, `Koneksi ke Midtrans bermasalah: ${String(error).slice(0, 400)}`);
   }
 }
 
