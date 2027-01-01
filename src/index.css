@@ -1040,3 +1040,41 @@ body:has(.holiday-hero)::after{
  body:has(.holiday-hero)::after{animation:none}
 }
 
+/* Theme switch: circular wipe radiates from the actual toggle control */
+.theme-wipe{
+ position:fixed;inset:0;z-index:300;pointer-events:none;
+ clip-path:circle(0 at var(--wipe-x) var(--wipe-y));
+ animation:theme-wipe-reveal .82s cubic-bezier(.2,.72,.18,1) forwards;
+}
+.theme-wipe-dark{background:radial-gradient(circle at 50% 45%,#17233e 0%,#090d1b 70%)}
+.theme-wipe-light{background:radial-gradient(circle at 50% 45%,#fff 0%,#eef3fa 72%)}
+@keyframes theme-wipe-reveal{
+ 0%{clip-path:circle(0 at var(--wipe-x) var(--wipe-y));opacity:1}
+ 100%{clip-path:circle(150vmax at var(--wipe-x) var(--wipe-y));opacity:1}
+}
+
+/* Flash sale: layered depth carousel with preserved horizontal drag and product action */
+.flash-sale-viewport{perspective:1100px;scroll-snap-type:x proximity;scroll-padding-inline:18px;padding:10px 4px 16px;margin:-8px -4px -8px}
+.flash-sale-track{align-items:center;gap:clamp(10px,1.4vw,18px);transform-style:preserve-3d;padding:4px 18px 8px}
+.flash-sale-card{
+ width:clamp(142px,19vw,218px)!important;flex:0 0 auto;
+ scroll-snap-align:center;transform-origin:center center;
+ border-radius:18px!important;
+ box-shadow:0 14px 28px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.08);
+ transition:transform .38s cubic-bezier(.2,.75,.2,1),box-shadow .38s,border-color .25s;
+ transform:perspective(900px) rotateY(7deg) translateZ(-12px) scale(.94);
+}
+.flash-sale-card:nth-child(3n+2){transform:perspective(900px) rotateY(0) translateZ(24px) scale(1.035);z-index:2}
+.flash-sale-card:nth-child(3n){transform:perspective(900px) rotateY(-7deg) translateZ(-12px) scale(.94)}
+.flash-sale-card:hover,.flash-sale-card:focus-visible{transform:perspective(900px) rotateY(0) translateZ(38px) scale(1.055);z-index:5;box-shadow:0 22px 42px rgba(0,0,0,.34),0 0 0 1px rgba(251,191,36,.24)}
+.flash-sale-card>div:first-child{border-radius:15px 15px 0 0}
+@media(max-width:639px){
+ .flash-sale-card{width:clamp(132px,42vw,168px)!important;transform:perspective(700px) rotateY(5deg) translateZ(-8px) scale(.96)}
+ .flash-sale-card:nth-child(3n+2){transform:perspective(700px) rotateY(0) translateZ(12px) scale(1.015)}
+ .flash-sale-card:nth-child(3n){transform:perspective(700px) rotateY(-5deg) translateZ(-8px) scale(.96)}
+}
+@media(prefers-reduced-motion:reduce){
+ .theme-wipe{animation:none;clip-path:none}
+ .flash-sale-card,.flash-sale-card:hover,.flash-sale-card:focus-visible{transition:none;transform:none}
+}
+
