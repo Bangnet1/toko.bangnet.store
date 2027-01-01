@@ -221,6 +221,13 @@ async function notification(req: Request) {
   const statusCode = String(body.status_code || "");
   const grossAmount = String(body.gross_amount || "");
   const signature = String(body.signature_key || "");
+  console.info("Midtrans notification received", {
+    order_id: orderId,
+    transaction_status: String(body.transaction_status || ""),
+    status_code: statusCode,
+    gross_amount: grossAmount,
+    payment_type: String(body.payment_type || ""),
+  });
   if (!orderId || !statusCode || !grossAmount || !signature) {
     return reply({ error: "Invalid notification." }, 400);
   }
@@ -282,6 +289,9 @@ async function notification(req: Request) {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const path = new URL(req.url).pathname;
+  if (req.method === "GET" && path.endsWith("/notification")) {
+    return reply({ ok: true, service: "midtrans-notification", environment: production ? "production" : "sandbox" });
+  }
   if (req.method === "POST" && path.endsWith("/notification")) {
     try {
       return await notification(req);
