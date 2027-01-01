@@ -1011,3 +1011,32 @@ html.light-mode .steps-section .steps-card-03{border-top:3px solid #8064c8!impor
 @media(prefers-reduced-motion:reduce){
  html.light-mode *{scroll-behavior:auto!important}
 }
+
+/* Seasonal ambience continues behind the full storefront, not only the hero */
+body:has(.holiday-hero)::after{
+ content:"";
+ position:fixed;
+ inset:0;
+ z-index:0;
+ pointer-events:none;
+ opacity:.52;
+ background:
+  radial-gradient(ellipse at 8% 18%,rgba(190,45,65,.10),transparent 32%),
+  radial-gradient(ellipse at 92% 62%,rgba(31,105,155,.12),transparent 38%),
+  radial-gradient(circle,rgba(226,239,255,.72) 0 1px,transparent 1.7px),
+  radial-gradient(circle,rgba(248,212,119,.72) 0 1px,transparent 1.8px),
+  linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);
+ background-size:auto,auto,83px 97px,131px 149px,42px 42px,42px 42px;
+ background-position:center,center,12px -20px,48px 8px,center,center;
+ animation:holiday-page-drift 18s linear infinite;
+}
+#root:has(.holiday-hero){position:relative;z-index:1}
+@keyframes holiday-page-drift{
+ 0%{background-position:center,center,12px -120px,48px -170px,center,center}
+ 100%{background-position:center,center,32px 180px,18px 210px,center,center}
+}
+@media(prefers-reduced-motion:reduce){
+ body:has(.holiday-hero)::after{animation:none}
+}
+
