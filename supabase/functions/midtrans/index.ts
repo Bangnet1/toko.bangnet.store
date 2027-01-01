@@ -98,7 +98,7 @@ async function createPayment(req: Request) {
         quantity: Number(item.quantity || 1),
         name: String(item.name || item.product_name || "Produk").slice(0, 50),
       })),
-      enabled_payments: ["qris"],
+      enabled_payments: ["gopay", "shopeepay"],
       callbacks: { finish: Deno.env.get("STORE_FINISH_URL") || "https://toko.bangnet.store/?payment=finish" },
     };
     const response = await fetch(midtransBase + "/snap/v1/transactions", {
@@ -157,7 +157,7 @@ async function createPayment(req: Request) {
       name: String(item.name).slice(0, 50),
     })),
     customer_details: { first_name: customerName, phone: customerPhone },
-    enabled_payments: ["qris"],
+    enabled_payments: ["gopay", "shopeepay"],
     callbacks: { finish: Deno.env.get("STORE_FINISH_URL") || "https://toko.bangnet.store/?payment=finish" },
   };
 
