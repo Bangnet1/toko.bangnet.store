@@ -130,7 +130,7 @@ async function createPayment(req: Request) {
     return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode);
   }
   if (!serverKey) {
-    return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, "Midtrans belum dikonfigurasi.");
+    return reply({ error: "Pembayaran Midtrans belum dapat diproses karena konfigurasi Server Key belum tersedia. Silakan pilih QRIS Manual secara terpisah atau hubungi admin." }, 503);
   }
   if (customerName.length < 2 || customerPhone.replace(/\D/g, "").length < 8 || items.length < 1 || items.length > 20) {
     return reply({ error: "Data checkout tidak valid." }, 400);
@@ -182,7 +182,7 @@ async function createPayment(req: Request) {
         payment_status: "create_failed",
         updated_at: new Date().toISOString(),
       }).eq("id", order.id);
-      return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, fallbackReason);
+      return reply({ error: `Pembayaran Midtrans gagal dibuat. ${fallbackReason}. Silakan coba lagi atau pilih QRIS Manual secara terpisah.` }, 502);
     }
 
     const { error: saveError } = await db.from("store_orders").update({
@@ -210,7 +210,7 @@ async function createPayment(req: Request) {
       payment_status: "create_failed",
       updated_at: new Date().toISOString(),
     }).eq("id", order.id);
-    return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, `Koneksi ke Midtrans bermasalah: ${String(error).slice(0, 400)}`);
+    return reply({ error: `Koneksi ke Midtrans bermasalah: ${String(error).slice(0, 400)}. Pesanan belum dibuat. Silakan coba lagi atau pilih QRIS Manual secara terpisah.` }, 502);
   }
 }
 
