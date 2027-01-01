@@ -79,6 +79,49 @@ async function createPayment(req: Request) {
   }
 
   const body = await req.json();
+  if (body.action === "resume_payment") {
+    const orderCode = String(body.order_code || "").trim().toUpperCase();
+    if (!/^BN-[A-F0-9]{10}$/.test(orderCode)) return reply({ error: "Kode pesanan tidak valid." }, 400);
+    const { data: existing, error: existingError } = await db.from("store_orders")
+      .select("id,order_code,total_amount,items,status,customer_user_id,payment_provider")
+      .eq("order_code", orderCode).maybeSingle();
+    if (existingError || !existing || existing.customer_user_id !== authData.user.id) return reply({ error: "Pesanan tidak ditemukan." }, 404);
+    if (existing.status !== "pending") return reply({ error: "Pesanan ini tidak lagi menunggu pembayaran." }, 409);
+    if (existing.payment_provider && existing.payment_provider !== "midtrans") return reply({ error: "Pesanan ini menggunakan pembayaran manual." }, 409);
+    if (!serverKey) return reply({ error: "Midtrans belum dikonfigurasi." }, 503);
+    const orderItems = Array.isArray(existing.items) ? existing.items : [];
+    const payload = {
+      transaction_details: { order_id: existing.order_code, gross_amount: Number(existing.total_amount) },
+      item_details: orderItems.map((item: Record<string, unknown>) => ({
+        id: String(item.product_id || item.id || "item"),
+        price: Number(item.unit_price || item.price || 0),
+        quantity: Number(item.quantity || 1),
+        name: String(item.name || item.product_name || "Produk").slice(0, 50),
+      })),
+      enabled_payments: ["qris"],
+      callbacks: { finish: Deno.env.get("STORE_FINISH_URL") || "https://toko.bangnet.store/?payment=finish" },
+    };
+    const response = await fetch(midtransBase + "/snap/v1/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Basic " + btoa(serverKey + ":") },
+      body: JSON.stringify(payload),
+    });
+    const payment = await response.json().catch(() => ({}));
+    if (!response.ok || !payment.token || !payment.redirect_url) {
+      console.error("Midtrans resume transaction failed", response.status, payment.error_messages || payment);
+      return reply({ error: "Midtrans belum menyediakan kanal pembayaran untuk pesanan ini. Periksa aktivasi QRIS Sandbox di dashboard Midtrans." }, 502);
+    }
+    const { error: saveError } = await db.from("store_orders").update({
+      midtrans_order_id: existing.order_code,
+      midtrans_order_id: order.order_code,\n      midtrans_token: payment.token,
+      payment_url: payment.redirect_url,
+      payment_provider: "midtrans",
+      payment_status: "pending",
+      updated_at: new Date().toISOString(),
+    }).eq("id", existing.id);
+    if (saveError) return reply({ error: "Tautan pembayaran gagal disimpan." }, 500);
+    return reply({ order_code: existing.order_code, redirect_url: payment.redirect_url, token: payment.token });
+  }
   const customerName = String(body.customer_name || "").trim().slice(0, 100);
   const customerPhone = String(body.customer_phone || "").replace(/[^0-9+]/g, "").slice(0, 20);
   const items = Array.isArray(body.items) ? body.items : [];
