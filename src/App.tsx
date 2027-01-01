@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState,type MouseEvent,type CSSProperties} from "react";
 import QRCode from "qrcode";
 import {QRIS_PAYLOAD} from "./qris";
 import {createClient,type User} from "@supabase/supabase-js";
@@ -330,12 +330,12 @@ export default function App(){
  async function addProduct(){if(!db)return;setBusy(true);const {error}=await db.from("products").insert({name:pname,category:pcat,price:Number(price),stock:Number(stock),duration_days:Number(duration)});setBusy(false);if(error)setMessage("Gagal menambahkan produk.");else{setMessage("Produk tersimpan.");setPname("");await load();}}
  useEffect(()=>{let active=true;if(!db)return;void db.from("store_product_reviews").select("id,customer_name,avatar_url,rating,review_text,product_name,created_at").order("created_at",{ascending:false}).limit(24).then(({data,error})=>{if(active&&!error)setTestimonials(Array.isArray(data)?data.filter((r:any)=>Number(r.rating)>0):[]);});return()=>{active=false};},[]);
  const isAdmin=user?.email?.toLowerCase()==="bangunwicaksono553@gmail.com";
- function toggleThemeWipe(event:React.MouseEvent<HTMLButtonElement>){const next=theme==="dark"?"light":"dark";const rect=event.currentTarget.getBoundingClientRect();setThemeWipe({x:rect.left+rect.width/2,y:rect.top+rect.height/2,to:next});setTheme(next);window.setTimeout(()=>setThemeWipe(null),850);}
+ function toggleThemeWipe(event:MouseEvent<HTMLButtonElement>){const next=theme==="dark"?"light":"dark";const rect=event.currentTarget.getBoundingClientRect();setThemeWipe({x:rect.left+rect.width/2,y:rect.top+rect.height/2,to:next});setTheme(next);window.setTimeout(()=>setThemeWipe(null),850);}
  const customerName=String(user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email?.split("@")[0]||"Akun Saya");
  const avatarUrl=String(user?.user_metadata?.avatar_url||user?.user_metadata?.picture||"");
  const isGoogleUser=user?.app_metadata?.provider==="google";
  const isGoogleOnlyUser=isGoogleUser&&!(user?.identities||[]).some(identity=>identity.provider==="email");
- return <div className="min-h-screen">{themeWipe&&<div aria-hidden="true" className={"theme-wipe theme-wipe-"+themeWipe.to} style={{"--wipe-x":themeWipe.x+"px","--wipe-y":themeWipe.y+"px"} as React.CSSProperties}/>}<header className="fixed inset-x-0 top-0 z-[120] w-full border-b border-white/10 bg-[#10264f]/95 shadow-lg shadow-slate-950/10 backdrop-blur-xl"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
+ return <div className="min-h-screen">{themeWipe&&<div aria-hidden="true" className={"theme-wipe theme-wipe-"+themeWipe.to} style={{"--wipe-x":themeWipe.x+"px","--wipe-y":themeWipe.y+"px"} as CSSProperties}/>}<header className="fixed inset-x-0 top-0 z-[120] w-full border-b border-white/10 bg-[#10264f]/95 shadow-lg shadow-slate-950/10 backdrop-blur-xl"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
   <a href="/" onClick={e=>{e.preventDefault();goToHome();}} aria-label="Kembali ke halaman utama Bangnet Store" title="Halaman utama" className="flex h-10 shrink-0 items-center gap-2.5 text-white sm:h-11"><span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/5 p-1 sm:h-11 sm:w-11"><img src="/bangnet-logo.svg" alt="Logo Bangnet" className="h-full w-full rounded-xl bg-white object-contain p-0.5"/></span><span className="font-display text-[15px] font-extrabold leading-none tracking-[0.12em] sm:text-[17px]">BANGNET</span></a>
   <div className="flex shrink-0 items-center gap-2 sm:gap-3">
    <button onClick={toggleThemeWipe} aria-label={theme==="dark"?"Aktifkan mode terang":"Aktifkan mode gelap"} title={theme==="dark"?"Mode terang":"Mode gelap"} className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/15 bg-white/5 text-white transition hover:bg-white/10 sm:h-11 sm:w-11">{theme==="dark"?<Sun size={20}/>:<Moon size={20}/>}</button>
