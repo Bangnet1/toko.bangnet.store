@@ -14,7 +14,7 @@ Setelah pengujian Sandbox berhasil, ganti `MIDTRANS_SERVER_KEY` dengan Server Ke
 
 ## Aktifkan QRIS
 
-Di Midtrans Dashboard untuk environment yang sedang diuji, buka Settings → Snap Preferences → Payment Channels dan pastikan QRIS aktif. Integrasi Snap mengirim `enabled_payments: ["qris"]`, sehingga checkout diarahkan khusus ke metode QRIS. Pembeli dapat memindai QRIS dengan DANA atau aplikasi pembayaran lain yang mendukung QRIS.
+Di Midtrans Dashboard untuk environment yang sedang diuji, buka Settings → Snap Preferences → Payment Channels dan pastikan QRIS aktif. Integrasi Snap mengirim `enabled_payments: ["qris"]`, sehingga checkout Midtrans diarahkan khusus ke metode QRIS. QRIS Manual tetap tersedia sebagai pilihan cadangan di checkout. Pembeli dapat memindai QRIS dengan DANA atau aplikasi pembayaran lain yang mendukung QRIS.
 
 ## Deploy Edge Function
 
@@ -43,5 +43,7 @@ Status pesanan hanya berubah menjadi lunas setelah webhook dengan signature vali
 
 - Tabel `store_orders` dan RPC `store_create_order` yang sudah ada tetap digunakan.
 - Harga dan total transaksi dihitung di database, bukan dipercaya dari browser.
-- Jika Midtrans gagal membuat transaksi, checkout menampilkan error; sistem tidak diam-diam mengalihkan pelanggan ke QRIS statis/manual.
+- QRIS Manual tetap tersedia sebagai metode cadangan yang dapat dipilih pelanggan.
+- Jika pelanggan memilih QRIS Manual, pesanan dibuat melalui alur manual dan tetap menunggu verifikasi admin.
+- Jika pelanggan memilih Midtrans tetapi pembuatan transaksi gagal atau Midtrans belum dikonfigurasi, sistem membuat pesanan QRIS Manual baru sebagai fallback. Pelanggan tetap harus mengunggah bukti pembayaran untuk diverifikasi admin.
 - Simpan Server Key hanya di Supabase Edge Function Secrets.
