@@ -722,7 +722,7 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
 .store-bottom-nav-item.is-active{color:#65d9cc}
 .store-bottom-nav-item.is-active::before{position:absolute;top:0;left:50%;width:28px;height:2px;border-radius:0 0 3px 3px;background:#65d9cc;content:"";transform:translateX(-50%)}
 .store-bottom-nav-item:focus-visible{outline:2px solid #65d9cc;outline-offset:-4px;border-radius:10px}
-@media(min-width:768px){.store-bottom-nav{display:none}}
+@media(min-width:768px){.store-bottom-nav:not(.desktop-bottom-nav){display:none}.desktop-bottom-nav{display:flex!important;height:72px;padding-bottom:env(safe-area-inset-bottom,0px)}.desktop-bottom-nav .store-bottom-nav-inner{height:72px}.desktop-bottom-nav .store-bottom-nav-item{gap:6px}.desktop-bottom-nav .store-bottom-nav-item span{font-size:12px}.desktop-bottom-nav .store-bottom-nav-item svg{width:22px;height:22px}.whatsapp-support{bottom:96px!important;right:28px!important}}
 
 
 /* Sticky catalogue search and restrained flash-sale rail */
