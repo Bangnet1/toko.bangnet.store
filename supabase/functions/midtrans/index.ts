@@ -92,12 +92,12 @@ async function createPayment(req: Request) {
     const orderItems = Array.isArray(existing.items) ? existing.items : [];
     const payload = {
       transaction_details: { order_id: existing.order_code, gross_amount: Number(existing.total_amount) },
-      item_details: orderItems.map((item: Record<string, unknown>) => ({
-        id: String(item.product_id || item.id || "item"),
-        price: Number(item.unit_price || item.price || 0),
-        quantity: Number(item.quantity || 1),
-        name: String(item.name || item.product_name || "Produk").slice(0, 50),
-      })),
+      item_details: [{
+        id: "bangnet-order",
+        price: Number(existing.total_amount),
+        quantity: 1,
+        name: "Pembelian Bangnet Store (total setelah diskon)",
+      }],
       enabled_payments: ["qris", "gopay", "shopeepay"],
       callbacks: { finish: Deno.env.get("STORE_FINISH_URL") || "https://toko.bangnet.store/?payment=finish" },
     };
@@ -150,12 +150,12 @@ async function createPayment(req: Request) {
 
   const payload = {
     transaction_details: { order_id: order.order_code, gross_amount: order.total_amount },
-    item_details: order.items.map((item: Record<string, unknown>) => ({
-      id: String(item.product_id),
-      price: Number(item.unit_price),
-      quantity: Number(item.quantity),
-      name: String(item.name).slice(0, 50),
-    })),
+    item_details: [{
+      id: "bangnet-order",
+      price: Number(order.total_amount),
+      quantity: 1,
+      name: "Pembelian Bangnet Store (total setelah diskon)",
+    }],
     customer_details: { first_name: customerName, phone: customerPhone },
     enabled_payments: ["qris", "gopay", "shopeepay"],
     callbacks: { finish: Deno.env.get("STORE_FINISH_URL") || "https://toko.bangnet.store/?payment=finish" },
