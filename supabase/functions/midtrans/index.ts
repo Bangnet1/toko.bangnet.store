@@ -32,8 +32,38 @@ async function sha512(value: string) {
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function createManualQrisOrder(customerName: string, customerPhone: string, items: unknown[], customerUserId: string, voucherCode?: string | null, fallbackReason?: string) {
+  const { data: order, error } = await db.rpc("store_create_order", {
+    p_customer_name: customerName, p_customer_phone: customerPhone, p_items: items,
+    p_customer_user_id: customerUserId, p_voucher_code: voucherCode || null,
+  });
+  if (error || !order) {
+    console.error("Manual QRIS order creation failed", error);
+    return reply({ error: "Pesanan QRIS manual tidak dapat dibuat karena stok berubah atau tidak mencukupi." }, 409);
+  }
+  const { error: updateError } = await db.from("store_orders").update({
+    payment_provider: "qris_manual",
+    payment_type: "QRIS Manual",
+    payment_status: "awaiting_manual_payment",
+    updated_at: new Date().toISOString(),
+  }).eq("id", order.id);
+  if (updateError) {
+    await db.rpc("store_release_order_stock", { p_order_id: order.id });
+    await db.from("store_orders").update({
+      status: "failed", payment_status: "manual_setup_failed", updated_at: new Date().toISOString(),
+    }).eq("id", order.id);
+    return reply({ error: "Pesanan QRIS manual gagal disiapkan. Silakan coba kembali." }, 500);
+  }
+  return reply({
+    order_code: order.order_code,
+    total_amount: order.total_amount,
+    payment_method: "qris",
+    fallback_to_qris: Boolean(fallbackReason),
+    fallback_reason: fallbackReason || null,
+  });
+}
+
 async function createPayment(req: Request) {
-  if (!serverKey) return reply({ error: "Pembayaran otomatis belum dikonfigurasi. Silakan coba beberapa saat lagi." }, 503);
   if (!serviceKey) return reply({ error: "Konfigurasi backend belum lengkap." }, 503);
 
   // The function gateway allows webhook requests without a Supabase JWT.
@@ -53,6 +83,12 @@ async function createPayment(req: Request) {
   const customerPhone = String(body.customer_phone || "").replace(/[^0-9+]/g, "").slice(0, 20);
   const items = Array.isArray(body.items) ? body.items : [];
   const voucherCode = String(body.voucher_code || "").trim().toUpperCase() || null;
+  if (body.payment_method === "qris") {
+    return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode);
+  }
+  if (!serverKey) {
+    return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, "Midtrans belum dikonfigurasi.");
+  }
   if (customerName.length < 2 || customerPhone.replace(/\D/g, "").length < 8 || items.length < 1 || items.length > 20) {
     return reply({ error: "Data checkout tidak valid." }, 400);
   }
@@ -101,7 +137,7 @@ async function createPayment(req: Request) {
         payment_status: "create_failed",
         updated_at: new Date().toISOString(),
       }).eq("id", order.id);
-      return reply({ error: "Midtrans belum dapat membuat transaksi QRIS. Periksa aktivasi QRIS dan kredensial akun." }, 502);
+      return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, "Midtrans gagal membuat transaksi QRIS.");
     }
 
     const { error: saveError } = await db.from("store_orders").update({
@@ -128,7 +164,7 @@ async function createPayment(req: Request) {
       payment_status: "create_failed",
       updated_at: new Date().toISOString(),
     }).eq("id", order.id);
-    return reply({ error: "Koneksi ke Midtrans bermasalah. Silakan coba kembali." }, 502);
+    return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode, "Koneksi ke Midtrans bermasalah.");
   }
 }
 
