@@ -735,6 +735,25 @@ html.light-mode .account-modal-panel .auth-tab-inactive{background:transparent!i
 @media(min-width:640px){.flash-sale-track{gap:12px}}
 @media(prefers-reduced-motion:reduce){.flash-sale-card{transition:none}}
 
+/* Desktop WhatsApp support: pin the full circular action to the viewport's bottom-right. */
+@media(min-width:768px){
+ .whatsapp-support{
+  position:fixed!important;
+  top:auto!important;left:auto!important;right:28px!important;bottom:28px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;
+  margin:0!important;padding:0!important;transform:none!important;
+  z-index:120!important;overflow:visible!important;
+ }
+ .whatsapp-support>a{
+  position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;
+  flex:0 0 72px!important;border-radius:9999px!important;
+ }
+ .whatsapp-support>a>svg{width:34px!important;height:34px!important;display:block!important}
+ .whatsapp-support>div:first-child{right:0!important;left:auto!important}
+}
+ 
 /* Keep the WhatsApp support button clearly above the fixed mobile navigation. */
 @media(max-width:767px){
  .whatsapp-support{
