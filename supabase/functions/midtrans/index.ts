@@ -113,7 +113,8 @@ async function createPayment(req: Request) {
     }
     const { error: saveError } = await db.from("store_orders").update({
       midtrans_order_id: existing.order_code,
-      midtrans_order_id: order.order_code,\n      midtrans_token: payment.token,
+      midtrans_order_id: order.order_code,
+      midtrans_token: payment.token,
       payment_url: payment.redirect_url,
       payment_provider: "midtrans",
       payment_status: "pending",
