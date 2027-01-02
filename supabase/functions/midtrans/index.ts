@@ -256,6 +256,14 @@ async function notification(req: Request) {
   const fraud = String(body.fraud_status || "");
   const now = new Date().toISOString();
 
+  // A cancelled order must never be resurrected by a delayed payment webhook.
+  // If the provider reports a successful payment after cancellation, keep the
+  // order cancelled for manual reconciliation/refund; do not restore fulfillment.
+  if (order.status === "cancelled") {
+    console.warn("Ignoring Midtrans notification for cancelled order", orderId, trx);
+    return reply({ received: true, unchanged: true, reason: "order_cancelled" });
+  }
+
   // A Snap order can receive several failed attempts before the customer succeeds
   // with another payment attempt. Do not finalize an order on "deny".
   if (order.status === "paid" && trx !== "refund") {
@@ -280,7 +288,11 @@ async function notification(req: Request) {
       update.paid_at = now;
       update.fulfillment_status = "pending";
     }
-    const { error: updateError } = await db.from("store_orders").update(update).eq("id", order.id);
+    // Compare-and-set the status read above. If cancellation or another webhook
+    // changed it concurrently, this update affects no row and cannot overwrite it.
+    const { error: updateError } = await db.from("store_orders").update(update)
+      .eq("id", order.id)
+      .eq("status", order.status);
     if (updateError) {
       console.error("Unable to update order from Midtrans notification", updateError);
       return reply({ error: "Unable to update order." }, 500);
