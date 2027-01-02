@@ -311,17 +311,10 @@ async function createPayment(req: Request) {
 async function notification(req: Request) {
   if (!serverKey) return reply({ error: "Payment server not configured." }, 503);
   const body = await req.json();
-  const orderId = String(body.order_id || "");
-  const statusCode = String(body.status_code || "");
-  const grossAmount = String(body.gross_amount || "");
-  const signature = String(body.signature_key || "");
-  console.info("Midtrans notification received", {
-    order_id: orderId,
-    transaction_status: String(body.transaction_status || ""),
-    status_code: statusCode,
-    gross_amount: grossAmount,
-    payment_type: String(body.payment_type || ""),
-  });
+  const orderId = String(body.order_id || "").trim();
+  const statusCode = String(body.status_code || "").trim();
+  const grossAmount = String(body.gross_amount || "").trim();
+  const signature = String(body.signature_key || "").trim();
   if (!orderId || !statusCode || !grossAmount || !signature) {
     return reply({ error: "Invalid notification." }, 400);
   }
@@ -331,53 +324,37 @@ async function notification(req: Request) {
     return reply({ error: "Invalid signature." }, 401);
   }
 
-  const { data: order, error } = await db.from("store_orders")
-    .select("id,total_amount,status,stock_released")
-    .eq("midtrans_order_id", orderId)
-    .maybeSingle();
-  if (error || !order) return reply({ error: "Order not found." }, 404);
-  if (Number(grossAmount) !== Number(order.total_amount)) {
-    return reply({ error: "Amount mismatch." }, 400);
+  const amount = Number(grossAmount);
+  if (!Number.isSafeInteger(amount) || amount < 0) {
+    return reply({ error: "Invalid payment amount." }, 400);
   }
 
-  const trx = String(body.transaction_status || "");
-  const fraud = String(body.fraud_status || "");
-  const now = new Date().toISOString();
+  const trx = String(body.transaction_status || "").trim().toLowerCase();
+  const fraud = String(body.fraud_status || "").trim().toLowerCase();
+  const paymentType = body.payment_type == null ? null : String(body.payment_type).slice(0, 80);
+  const paidAt = new Date().toISOString();
 
-  // A Snap order can receive several failed attempts before the customer succeeds
-  // with another payment attempt. Do not finalize an order on "deny".
-  if (order.status === "paid" && trx !== "refund") {
-    return reply({ received: true, unchanged: true });
+  // The RPC locks the order, verifies provider + amount, and applies the
+  // status transition and stock release in one database transaction.
+  const { data: result, error: applyError } = await db.rpc("store_apply_midtrans_notification", {
+    p_midtrans_order_id: orderId,
+    p_amount: amount,
+    p_status_code: statusCode,
+    p_transaction_status: trx,
+    p_fraud_status: fraud,
+    p_payment_type: paymentType,
+    p_paid_at: paidAt,
+  });
+  if (applyError) {
+    console.error("Unable to atomically apply Midtrans notification", applyError);
+    return reply({ error: "Unable to apply payment notification. Admin review may be required." }, 409);
   }
-
-  let nextStatus: string | null = null;
-  if (statusCode === "200" && ((trx === "settlement" && (!fraud || fraud === "accept")) || (trx === "capture" && fraud === "accept"))) nextStatus = "paid";
-  else if (trx === "expire") nextStatus = "expired";
-  else if (trx === "refund") nextStatus = "refunded";
-  else if (trx === "pending" || trx === "deny" || trx === "cancel") nextStatus = "pending";
-
-  if (nextStatus) {
-    const update: Record<string, unknown> = {
-      status: nextStatus,
-      payment_type: body.payment_type || null,
-      payment_status: trx,
-      payment_status_code: statusCode,
-      updated_at: now,
-    };
-    if (nextStatus === "paid") {
-      update.paid_at = now;
-      update.fulfillment_status = "pending";
-    }
-    const { error: updateError } = await db.from("store_orders").update(update).eq("id", order.id);
-    if (updateError) {
-      console.error("Unable to update order from Midtrans notification", updateError);
-      return reply({ error: "Unable to update order." }, 500);
-    }
-    if (nextStatus === "expired") {
-      await db.rpc("store_release_order_stock", { p_order_id: order.id });
-    }
+  if (result === "late_payment_requires_reconciliation") {
+    // A payment reported after an order reached a terminal state must be
+    // reconciled manually; never revive an order whose stock may be released.
+    return reply({ received: true, unchanged: true, reconciliation_required: true });
   }
-  return reply({ received: true });
+  return reply({ received: true, result: String(result || "unchanged") });
 }
 
 Deno.serve(async (req: Request) => {
