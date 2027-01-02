@@ -1,49 +1,38 @@
-# Midtrans QRIS Otomatis — Bangnet Store
+# Vers Payment — QRIS Mandiri Otomatis
 
-## Environment dan secrets
+## Mode pembayaran
+Bangnet Store menggunakan **Qris Mandiri (Otomatis)** pada Vers Payment. Request mengirim `amount` tanpa `unique_code`. Gateway mengalokasikan kode unik internal dan menghasilkan QRIS dinamis. QRIS Manual Bangnet tetap tersedia sebagai metode cadangan.
 
-Gunakan Sandbox lebih dahulu. Di Supabase Dashboard → Project Settings → Edge Functions → Secrets, isi:
+## Supabase Edge Function Secrets
+Tambahkan secrets berikut pada Supabase → Edge Functions → Secrets:
+- `VERS_API_KEY`: API Key live dari menu Integrasi API Vers Payment.
+- `VERS_MERCHANT_ID`: Merchant ID toko dari menu Toko & Webhook.
+- `VERS_WEBHOOK_SECRET`: Secret webhook yang ditampilkan pada pengaturan toko Vers Payment.
 
-- `MIDTRANS_SERVER_KEY`: Server Key dari Midtrans Sandbox (jangan gunakan Client Key).
-- `MIDTRANS_IS_PRODUCTION`: `false` untuk Sandbox.
-- `STORE_FINISH_URL`: `https://toko.bangnet.store/?payment=finish`.
+Jangan menaruh ketiga nilai tersebut di React, variabel `VITE_*`, atau repository GitHub. Jangan mengirimkannya melalui chat.
 
-Jangan pernah menaruh Server Key di React, variabel `VITE_*`, atau GitHub.
+## Webhook Vers Payment
+Atur URL Webhook Toko menjadi:
 
-Setelah pengujian Sandbox berhasil, ganti `MIDTRANS_SERVER_KEY` dengan Server Key Production dan ubah `MIDTRANS_IS_PRODUCTION` menjadi `true`. Satu deployment menggunakan satu environment pada satu waktu.
+`https://wectusglyacjqtapyvpr.supabase.co/functions/v1/midtrans/vers/notification`
 
-## Aktifkan QRIS
+Backend memverifikasi HMAC-SHA256 dari raw request body menggunakan `VERS_WEBHOOK_SECRET` dan header `X-Gateway-Signature`. Pastikan konfigurasi gateway menggunakan secret yang sama. Webhook harus menerima respons HTTP 2xx setelah status pesanan berhasil diproses.
 
-Di Midtrans Dashboard untuk environment yang sedang diuji, buka Settings → Snap Preferences → Payment Channels dan pastikan QRIS aktif. Integrasi Snap mengirim `enabled_payments: ["qris"]`, sehingga checkout Midtrans diarahkan khusus ke metode QRIS. QRIS Manual tetap tersedia sebagai pilihan cadangan di checkout. Pembeli dapat memindai QRIS dengan DANA atau aplikasi pembayaran lain yang mendukung QRIS.
+## Alur checkout
+1. Pelanggan login dan checkout di Bangnet Store.
+2. Edge Function membuat order menggunakan RPC `store_create_order`, lalu mengirim nominal final ke `POST https://pay.verscan.net/api/payments`.
+3. Pelanggan diarahkan ke `checkout_url` Vers Payment untuk scan QRIS.
+4. Vers Payment mengirim webhook `payment.paid`. Backend memverifikasi signature dan memperbarui status pesanan menjadi `paid`.
+5. Jika pelanggan memilih QRIS Manual, alur upload bukti dan verifikasi admin tetap berjalan seperti sebelumnya.
 
-## Deploy Edge Function
+## Pengujian sebelum produksi
+- Pastikan API Key, Merchant ID, dan Webhook Secret sesuai dengan akun Vers Payment.
+- Pastikan provider ShopeePay/CakCell aktif dan mode toko disetel ke Qris Mandiri (Otomatis).
+- Atur webhook URL di menu Toko & Webhook.
+- Lakukan satu transaksi bernilai kecil menggunakan aplikasi pembayaran QRIS asli.
+- Pastikan status di Vers Payment menjadi `paid` dan status order Bangnet Store berubah menjadi `paid`.
+- Uji transaksi kedaluwarsa dan pastikan stok dilepas.
+- Jangan mengaktifkan notifikasi WhatsApp/email sampai uji webhook dan pembaruan status berhasil.
 
-Deploy fungsi `midtrans` dari `supabase/functions/midtrans/index.ts` dengan **Verify JWT = OFF**. Ini diperlukan agar Midtrans dapat mengirim webhook tanpa token Supabase. Keamanan checkout tetap dijaga di dalam fungsi: endpoint pembuatan transaksi memvalidasi access token Supabase dan hanya menerima pengguna yang login; endpoint webhook memvalidasi signature SHA-512.
-
-## URL notifikasi Midtrans
-
-Pada Midtrans Dashboard → Settings → Configuration, atur Payment Notification URL menjadi:
-
-`https://wectusglyacjqtapyvpr.supabase.co/functions/v1/midtrans/notification`
-
-Gunakan URL yang sama untuk Sandbox dan Production karena environment dipilih melalui secret Supabase.
-
-## Pengujian Sandbox
-
-1. Pastikan QRIS aktif di Sandbox.
-2. Login ke Bangnet Store, pilih produk, dan lanjutkan checkout.
-3. Pastikan halaman Midtrans menampilkan QRIS dan nominal sama dengan total pesanan.
-4. Selesaikan simulasi pembayaran Sandbox.
-5. Pastikan webhook diterima dan status pesanan berubah menjadi `paid`.
-6. Uji juga pending, expire, dan percobaan pembayaran gagal.
-
-Status pesanan hanya berubah menjadi lunas setelah webhook dengan signature valid diterima. Redirect pelanggan ke website bukan bukti pembayaran.
-
-## Catatan
-
-- Tabel `store_orders` dan RPC `store_create_order` yang sudah ada tetap digunakan.
-- Harga dan total transaksi dihitung di database, bukan dipercaya dari browser.
-- QRIS Manual tetap tersedia sebagai metode cadangan yang dapat dipilih pelanggan.
-- Jika pelanggan memilih QRIS Manual, pesanan dibuat melalui alur manual dan tetap menunggu verifikasi admin.
-- Jika pelanggan memilih Midtrans tetapi pembuatan transaksi gagal atau Midtrans belum dikonfigurasi, sistem membuat pesanan QRIS Manual baru sebagai fallback. Pelanggan tetap harus mengunggah bukti pembayaran untuk diverifikasi admin.
-- Simpan Server Key hanya di Supabase Edge Function Secrets.
+## Catatan keamanan
+Server-side only: API Key dan webhook secret tidak boleh dikirim ke browser. Redirect ke halaman pembayaran bukan bukti lunas; status hanya dinyatakan lunas setelah webhook dengan signature valid diterima.
