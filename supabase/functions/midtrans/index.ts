@@ -53,6 +53,21 @@ async function createVersPayment(customerName: string, customerPhone: string, it
     console.error("Vers order creation failed", orderError);
     return reply({ error: "Produk tidak tersedia, voucher tidak valid, atau stok tidak mencukupi." }, 409);
   }
+
+  // Persist the provider before contacting the gateway. If the request outcome
+  // becomes ambiguous, resume-payment must never route this order to Midtrans.
+  const { error: providerError } = await db.from("store_orders").update({
+    payment_provider: "vers_payment",
+    payment_type: "QRIS Mandiri Otomatis",
+    payment_status: "creating",
+    updated_at: new Date().toISOString(),
+  }).eq("id", order.id).eq("status", "pending");
+  if (providerError) {
+    console.error("Unable to reserve VERS provider for order", order.order_code, providerError);
+    await releaseVersOrderAfterCreateFailure(String(order.id), String(order.order_code));
+    return reply({ error: "Pesanan gagal disiapkan untuk pembayaran. Silakan coba kembali." }, 500);
+  }
+
   try {
     const response = await fetch("https://pay.verscan.net/api/payments", {
       method: "POST",
