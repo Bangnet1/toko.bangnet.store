@@ -101,33 +101,52 @@ async function versNotification(req: Request) {
   if (!signature || !safeEqual(expected, signature.toLowerCase())) return reply({ error: "Invalid webhook signature." }, 401);
   let body: Record<string, unknown>;
   try { body = JSON.parse(rawBody); } catch { return reply({ error: "Invalid JSON." }, 400); }
-  const orderCode = String(body.external_id || "");
-  const status = String(body.status || "").toLowerCase();
+  const orderCode = String(body.external_id || "").trim().toUpperCase();
+  const status = String(body.status || "").trim().toLowerCase();
   if (!orderCode) return reply({ error: "Missing external_id." }, 400);
+  if (!["paid", "expired", "failed", "cancelled", "canceled"].includes(status)) {
+    return reply({ error: "Unsupported payment status." }, 400);
+  }
+  const rawAmount = body.amount ?? body.payable_amount;
+  if (rawAmount === undefined || rawAmount === null || rawAmount === "") {
+    return reply({ error: "Missing payment amount." }, 400);
+  }
+  const amount = Number(rawAmount);
+  if (!Number.isFinite(amount)) return reply({ error: "Invalid payment amount." }, 400);
+
   const { data: order, error } = await db.from("store_orders")
     .select("id,status,total_amount,stock_released")
     .eq("order_code", orderCode)
     .eq("payment_provider", "vers_payment")
     .maybeSingle();
   if (error || !order) return reply({ error: "Order not found." }, 404);
-  if (Number(body.amount ?? body.payable_amount) && Number(body.amount ?? body.payable_amount) !== Number(order.total_amount)) {
-    return reply({ error: "Amount mismatch." }, 400);
+  if (amount !== Number(order.total_amount)) return reply({ error: "Amount mismatch." }, 400);
+  if (order.status === "paid" || order.status === "cancelled" || order.stock_released) {
+    return reply({ received: true, unchanged: true });
   }
-  if (order.status === "paid" || order.status === "cancelled") return reply({ received: true, unchanged: true });
+
   const now = new Date().toISOString();
   if (status === "paid") {
-    const { error: updateError } = await db.from("store_orders").update({
+    const { data: updated, error: updateError } = await db.from("store_orders").update({
       status: "paid", payment_status: "paid", payment_status_code: "paid",
       paid_at: String(body.paid_at || now), fulfillment_status: "pending", updated_at: now,
-    }).eq("id", order.id);
+    }).eq("id", order.id).eq("status", "pending").eq("stock_released", false)
+      .select("id").maybeSingle();
     if (updateError) return reply({ error: "Unable to update order." }, 500);
-  } else if (status === "expired" || status === "failed" || status === "cancelled" || status === "canceled") {
-    const { error: updateError } = await db.from("store_orders").update({
-      status: status === "expired" ? "expired" : "failed",
-      payment_status: status, updated_at: now,
-    }).eq("id", order.id);
+    if (!updated) return reply({ received: true, unchanged: true });
+  } else {
+    const nextStatus = status === "expired" ? "expired" : "failed";
+    const { data: updated, error: updateError } = await db.from("store_orders").update({
+      status: nextStatus, payment_status: status, updated_at: now,
+    }).eq("id", order.id).eq("status", "pending").eq("stock_released", false)
+      .select("id").maybeSingle();
     if (updateError) return reply({ error: "Unable to update order." }, 500);
-    await db.rpc("store_release_order_stock", { p_order_id: order.id });
+    if (!updated) return reply({ received: true, unchanged: true });
+    const { error: releaseError } = await db.rpc("store_release_order_stock", { p_order_id: order.id });
+    if (releaseError) {
+      console.error("Unable to release stock after Vers notification", orderCode, releaseError);
+      return reply({ error: "Payment status saved, but stock release needs admin review." }, 500);
+    }
   }
   return reply({ received: true });
 }
@@ -204,7 +223,7 @@ async function createPayment(req: Request) {
     const now = new Date().toISOString();
     const { data: cancelled, error: cancelError } = await db.from("store_orders")
       .update({ status: "cancelled", payment_status: "cancelled", payment_status_code: "cancelled", updated_at: now })
-      .eq("id", existing.id).eq("status", "pending").select("id").maybeSingle();
+      .eq("id", existing.id).eq("status", "pending").eq("stock_released", false).select("id").maybeSingle();
     if (cancelError) return reply({ error: "Pesanan gagal dibatalkan. Silakan coba lagi." }, 500);
     if (!cancelled) return reply({ error: "Status pesanan sudah berubah. Muat ulang riwayat pesanan." }, 409);
     const { error: stockError } = await db.rpc("store_release_order_stock", { p_order_id: existing.id });
