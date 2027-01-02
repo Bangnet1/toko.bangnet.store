@@ -69,7 +69,7 @@ async function createVersPayment(customerName: string, customerPhone: string, it
       payment_provider: "vers_payment",
       payment_type: "QRIS Mandiri Otomatis",
       payment_status: "pending",
-      payment_url: String(payment.qr_image_url),
+      payment_url: String(payment.checkout_url),
       updated_at: new Date().toISOString(),
     }).eq("id", order.id);
     if (saveError) {
