@@ -194,22 +194,15 @@ async function createPayment(req: Request) {
   if (body.action === "cancel_pending_order") {
     const orderCode = String(body.order_code || "").trim().toUpperCase();
     if (!/^BN-[A-F0-9]{10}$/.test(orderCode)) return reply({ error: "Kode pesanan tidak valid." }, 400);
-    const { data: existing, error: existingError } = await db.from("store_orders")
-      .select("id,status,customer_user_id,payment_provider")
-      .eq("order_code", orderCode).maybeSingle();
-    if (existingError || !existing || existing.customer_user_id !== authData.user.id) return reply({ error: "Pesanan tidak ditemukan." }, 404);
-    if (existing.status !== "pending") return reply({ error: "Hanya pesanan yang belum dibayar yang dapat dibatalkan." }, 409);
-    const now = new Date().toISOString();
-    const { data: cancelled, error: cancelError } = await db.from("store_orders")
-      .update({ status: "cancelled", payment_status: "cancelled", payment_status_code: "cancelled", updated_at: now })
-      .eq("id", existing.id).eq("status", "pending").eq("stock_released", false).select("id").maybeSingle();
-    if (cancelError) return reply({ error: "Pesanan gagal dibatalkan. Silakan coba lagi." }, 500);
-    if (!cancelled) return reply({ error: "Status pesanan sudah berubah. Muat ulang riwayat pesanan." }, 409);
-    const { error: stockError } = await db.rpc("store_release_order_stock", { p_order_id: existing.id });
-    if (stockError) {
-      console.error("Unable to release stock for cancelled order", existing.order_code, stockError);
-      return reply({ error: "Pesanan dibatalkan, tetapi pengembalian stok perlu diperiksa admin." }, 500);
+    const { data: result, error: cancelError } = await db.rpc("store_cancel_pending_order", {
+      p_order_code: orderCode,
+      p_customer_user_id: authData.user.id,
+    });
+    if (cancelError) {
+      console.error("Unable to cancel pending order", orderCode, cancelError);
+      return reply({ error: "Pesanan gagal dibatalkan. Silakan coba lagi atau hubungi admin." }, 409);
     }
+    if (result !== "cancelled") return reply({ error: "Status pesanan sudah berubah atau tidak dapat dibatalkan." }, 409);
     return reply({ success: true, order_code: orderCode });
   }
 
