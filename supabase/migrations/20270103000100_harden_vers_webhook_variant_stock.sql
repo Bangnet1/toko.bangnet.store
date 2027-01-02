@@ -192,3 +192,53 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.store_apply_vers_notification(text, text, numeric, timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.store_apply_vers_notification(text, text, numeric, timestamptz) TO service_role;
+
+
+-- Cancel a customer's pending order and restore its stock atomically.
+-- The Edge Function authenticates the customer; this service-role-only RPC
+-- independently verifies that the supplied customer owns the locked order.
+CREATE OR REPLACE FUNCTION public.store_cancel_pending_order(
+  p_order_code text,
+  p_customer_user_id uuid
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_order public.store_orders%rowtype;
+BEGIN
+  IF p_order_code IS NULL OR btrim(p_order_code) = '' OR p_customer_user_id IS NULL THEN
+    RAISE EXCEPTION 'Data pembatalan tidak lengkap';
+  END IF;
+
+  SELECT * INTO v_order
+  FROM public.store_orders
+  WHERE order_code = upper(btrim(p_order_code))
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_order.customer_user_id IS DISTINCT FROM p_customer_user_id THEN
+    RAISE EXCEPTION 'Pesanan tidak ditemukan';
+  END IF;
+
+  IF v_order.status <> 'pending' OR v_order.stock_released THEN
+    RETURN 'unchanged';
+  END IF;
+
+  UPDATE public.store_orders
+  SET status = 'cancelled',
+      payment_status = 'cancelled',
+      payment_status_code = 'cancelled',
+      updated_at = now()
+  WHERE id = v_order.id;
+
+  -- This call is in the same transaction. Any variant/product stock error
+  -- rolls back the cancellation status as well.
+  PERFORM public.store_release_order_stock(v_order.id);
+  RETURN 'cancelled';
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.store_cancel_pending_order(text, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.store_cancel_pending_order(text, uuid) TO service_role;
