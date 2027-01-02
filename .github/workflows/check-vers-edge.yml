@@ -1,0 +1,21 @@
+name: Check VERS Edge Function
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/functions/midtrans/**"
+      - "supabase/config.toml"
+      - ".github/workflows/check-vers-edge.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check VERS Edge Function
+        run: deno check supabase/functions/midtrans/index.ts
