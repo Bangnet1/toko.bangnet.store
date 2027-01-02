@@ -114,41 +114,20 @@ async function versNotification(req: Request) {
   const amount = Number(rawAmount);
   if (!Number.isFinite(amount)) return reply({ error: "Invalid payment amount." }, 400);
 
-  const { data: order, error } = await db.from("store_orders")
-    .select("id,status,total_amount,stock_released")
-    .eq("order_code", orderCode)
-    .eq("payment_provider", "vers_payment")
-    .maybeSingle();
-  if (error || !order) return reply({ error: "Order not found." }, 404);
-  if (amount !== Number(order.total_amount)) return reply({ error: "Amount mismatch." }, 400);
-  if (order.status === "paid" || order.status === "cancelled" || order.stock_released) {
-    return reply({ received: true, unchanged: true });
-  }
+  const paidAtRaw = body.paid_at ? new Date(String(body.paid_at)) : new Date();
+  if (Number.isNaN(paidAtRaw.getTime())) return reply({ error: "Invalid paid_at timestamp." }, 400);
 
-  const now = new Date().toISOString();
-  if (status === "paid") {
-    const { data: updated, error: updateError } = await db.from("store_orders").update({
-      status: "paid", payment_status: "paid", payment_status_code: "paid",
-      paid_at: String(body.paid_at || now), fulfillment_status: "pending", updated_at: now,
-    }).eq("id", order.id).eq("status", "pending").eq("stock_released", false)
-      .select("id").maybeSingle();
-    if (updateError) return reply({ error: "Unable to update order." }, 500);
-    if (!updated) return reply({ received: true, unchanged: true });
-  } else {
-    const nextStatus = status === "expired" ? "expired" : "failed";
-    const { data: updated, error: updateError } = await db.from("store_orders").update({
-      status: nextStatus, payment_status: status, updated_at: now,
-    }).eq("id", order.id).eq("status", "pending").eq("stock_released", false)
-      .select("id").maybeSingle();
-    if (updateError) return reply({ error: "Unable to update order." }, 500);
-    if (!updated) return reply({ received: true, unchanged: true });
-    const { error: releaseError } = await db.rpc("store_release_order_stock", { p_order_id: order.id });
-    if (releaseError) {
-      console.error("Unable to release stock after Vers notification", orderCode, releaseError);
-      return reply({ error: "Payment status saved, but stock release needs admin review." }, 500);
-    }
+  const { data: result, error: applyError } = await db.rpc("store_apply_vers_notification", {
+    p_order_code: orderCode,
+    p_status: status,
+    p_amount: amount,
+    p_paid_at: paidAtRaw.toISOString(),
+  });
+  if (applyError) {
+    console.error("Unable to apply Vers notification", orderCode, applyError);
+    return reply({ error: "Unable to apply payment notification. Admin review may be required." }, 409);
   }
-  return reply({ received: true });
+  return reply({ received: true, result: String(result || "processed") });
 }
 
 
