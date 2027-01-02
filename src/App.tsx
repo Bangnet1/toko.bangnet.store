@@ -70,7 +70,7 @@ export default function App(){
    setSelectedCustomerOrder(view==="order-detail"?(state.order||null):null);
    setReviewTarget(view==="review"?(state.reviewTarget||null):null);
    setCheckout(view==="checkout");
-   setManualOrder(view==="checkout"?(state.manualOrder||null):null);
+   setManualOrder(null);
    setDrawer(view==="cart");
    window.setTimeout(()=>{const overlay=document.querySelector<HTMLElement>(".store-overlay-scroll");if(overlay&&view!=="home")overlay.scrollTop=Number(state.scrollPosition||0);else window.scrollTo({top:Number(state.scrollPosition||0),behavior:"auto"});},60);
   };
