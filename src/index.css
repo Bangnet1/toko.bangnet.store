@@ -1039,3 +1039,20 @@ body:has(.holiday-hero)::after{
 @media(prefers-reduced-motion:reduce){
  body:has(.holiday-hero)::after{animation:none}
 }
+
+
+/* Canceled order checkpoint uses a clear red state instead of the payment clock */
+.order-progress[data-stage="failed"] .order-progress-node.is-active{
+ background:#dc3545;
+ color:#fff;
+ border-color:rgba(252,165,165,.8);
+ box-shadow:0 0 0 5px rgba(239,68,68,.14),0 0 22px rgba(239,68,68,.48);
+}
+.order-progress[data-stage="failed"] .order-progress-node.is-active::before,
+.order-progress[data-stage="failed"] .order-progress-node.is-active::after{
+ border-color:rgba(248,113,113,.58);
+}
+.order-progress[data-stage="failed"] .order-progress-step:has(.order-progress-node.is-active) > span{
+ color:#f87171!important;
+ text-shadow:0 0 12px rgba(248,113,113,.22);
+}
