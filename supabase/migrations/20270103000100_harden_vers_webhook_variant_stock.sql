@@ -115,3 +115,80 @@ BEGIN
   RETURN true;
 END;
 $function$;
+
+
+-- Apply VERS notification status changes and stock release in one database transaction.
+-- The Edge Function calls this with the service-role client after validating the HMAC.
+CREATE OR REPLACE FUNCTION public.store_apply_vers_notification(
+  p_order_code text,
+  p_status text,
+  p_amount numeric,
+  p_paid_at timestamptz DEFAULT now()
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_order public.store_orders%rowtype;
+  v_next_status text;
+BEGIN
+  IF p_order_code IS NULL OR btrim(p_order_code) = '' THEN
+    RAISE EXCEPTION 'Kode pesanan wajib diisi';
+  END IF;
+  IF p_amount IS NULL OR p_amount < 0 OR p_amount <> trunc(p_amount) THEN
+    RAISE EXCEPTION 'Nominal pembayaran tidak valid';
+  END IF;
+  IF lower(coalesce(p_status, '')) NOT IN ('paid', 'expired', 'failed', 'cancelled', 'canceled') THEN
+    RAISE EXCEPTION 'Status pembayaran tidak didukung';
+  END IF;
+
+  SELECT * INTO v_order
+  FROM public.store_orders
+  WHERE order_code = upper(btrim(p_order_code))
+    AND payment_provider = 'vers_payment'
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pesanan VERS tidak ditemukan';
+  END IF;
+  IF p_amount <> v_order.total_amount THEN
+    RAISE EXCEPTION 'Nominal pembayaran tidak cocok';
+  END IF;
+
+  IF v_order.status IN ('paid', 'cancelled') OR v_order.stock_released THEN
+    RETURN 'unchanged';
+  END IF;
+  IF v_order.status <> 'pending' THEN
+    RETURN 'unchanged';
+  END IF;
+
+  IF lower(p_status) = 'paid' THEN
+    UPDATE public.store_orders
+    SET status = 'paid',
+        payment_status = 'paid',
+        payment_status_code = 'paid',
+        paid_at = coalesce(p_paid_at, now()),
+        fulfillment_status = 'pending',
+        updated_at = now()
+    WHERE id = v_order.id;
+    RETURN 'paid';
+  END IF;
+
+  v_next_status := CASE WHEN lower(p_status) = 'expired' THEN 'expired' ELSE 'failed' END;
+  UPDATE public.store_orders
+  SET status = v_next_status,
+      payment_status = lower(p_status),
+      updated_at = now()
+  WHERE id = v_order.id;
+
+  -- Nested call shares this transaction; a stock restoration error rolls back
+  -- both the status change and every stock update.
+  PERFORM public.store_release_order_stock(v_order.id);
+  RETURN v_next_status;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.store_apply_vers_notification(text, text, numeric, timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.store_apply_vers_notification(text, text, numeric, timestamptz) TO service_role;
