@@ -1,2 +1,7 @@
 [functions.customer-login]
 verify_jwt = false
+
+[functions.midtrans]
+# VERS webhook requests do not carry a Supabase JWT; checkout actions
+# still validate the customer's bearer token inside the Edge Function.
+verify_jwt = false

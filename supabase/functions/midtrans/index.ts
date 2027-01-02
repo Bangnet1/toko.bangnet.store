@@ -1,4 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
@@ -18,6 +17,131 @@ const serverKey = Deno.env.get("MIDTRANS_SERVER_KEY") || "";
 const production = Deno.env.get("MIDTRANS_IS_PRODUCTION") === "true";
 const midtransBase = production ? "https://app.midtrans.com" : "https://app.sandbox.midtrans.com";
 const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+
+const versApiKey = Deno.env.get("VERS_API_KEY") || "";
+const versMerchantId = Deno.env.get("VERS_MERCHANT_ID") || "";
+const versWebhookSecret = Deno.env.get("VERS_WEBHOOK_SECRET") || "";
+
+async function hmacSha256Hex(secret: string, value: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function releaseVersOrderAfterCreateFailure(orderId: string, orderCode: string) {
+  const { error: releaseError } = await db.rpc("store_release_order_stock", { p_order_id: orderId });
+  if (releaseError) {
+    console.error("Unable to release stock after Vers invoice creation failure", orderCode, releaseError);
+    return;
+  }
+  // Compare-and-set: never overwrite a concurrently confirmed paid order.
+  const { error: updateError } = await db.from("store_orders").update({
+    status: "failed",
+    payment_status: "create_failed",
+    updated_at: new Date().toISOString(),
+  }).eq("id", orderId).eq("status", "pending").eq("stock_released", true);
+  if (updateError) console.error("Unable to mark failed Vers order", orderCode, updateError);
+}
+
+async function createVersPayment(customerName: string, customerPhone: string, items: unknown[], customerUserId: string, voucherCode: string | null) {
+  if (!versApiKey || !versMerchantId) {
+    return reply({ error: "Vers Payment belum dikonfigurasi. Silakan hubungi admin atau gunakan QRIS Manual." }, 503);
+  }
+  const { data: order, error: orderError } = await db.rpc("store_create_order", {
+    p_customer_name: customerName, p_customer_phone: customerPhone, p_items: items,
+    p_customer_user_id: customerUserId, p_voucher_code: voucherCode,
+  });
+  if (orderError || !order) {
+    console.error("Vers order creation failed", orderError);
+    return reply({ error: "Produk tidak tersedia, voucher tidak valid, atau stok tidak mencukupi." }, 409);
+  }
+  try {
+    const response = await fetch("https://pay.verscan.net/api/payments", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Api-Key": versApiKey,
+        "X-Merchant-Id": versMerchantId,
+      },
+      body: JSON.stringify({
+        amount: Number(order.total_amount),
+        external_id: order.order_code,
+        description: "Pembayaran pesanan " + order.order_code + " — Bangnet Store",
+        customer: { name: customerName, phone: customerPhone },
+        metadata: { order_code: order.order_code, customer_user_id: customerUserId },
+      }),
+    });
+    const payment = await response.json().catch(() => ({}));
+    if (!response.ok || !payment.id || !payment.checkout_url || !payment.qr_image_url) {
+      const reason = String(payment.message || payment.error || payment.detail || "Respons gateway tidak lengkap").slice(0, 500);
+      console.error("Vers Payment create failed", response.status, reason);
+      await releaseVersOrderAfterCreateFailure(String(order.id), String(order.order_code));
+      return reply({ error: "Vers Payment gagal membuat QRIS: " + reason }, 502);
+    }
+    const { error: saveError } = await db.from("store_orders").update({
+      payment_provider: "vers_payment",
+      payment_type: "QRIS Mandiri Otomatis",
+      payment_status: "pending",
+      midtrans_order_id: String(payment.id),
+      payment_url: String(payment.checkout_url),
+      updated_at: new Date().toISOString(),
+    }).eq("id", order.id);
+    if (saveError) {
+      console.error("Unable to save Vers Payment metadata", saveError);
+      return reply({ error: "Transaksi dibuat, tetapi data pembayaran gagal disimpan. Hubungi admin dengan kode " + order.order_code }, 500);
+    }
+    return reply({
+      order_code: order.order_code,
+      total_amount: Number(order.total_amount),
+      payment_method: "vers_qris",
+      redirect_url: String(payment.checkout_url),
+      qr_image_url: String(payment.qr_image_url),
+      gateway_payment_id: String(payment.id),
+    });
+  } catch (error) {
+    console.error("Vers Payment request failed", error);
+    await releaseVersOrderAfterCreateFailure(String(order.id), String(order.order_code));
+    return reply({ error: "Koneksi ke Vers Payment bermasalah. Silakan coba lagi atau pilih QRIS Manual." }, 502);
+  }
+}
+
+async function versNotification(req: Request) {
+  if (!versWebhookSecret) return reply({ error: "Vers webhook is not configured." }, 503);
+  const rawBody = await req.text();
+  const signature = req.headers.get("x-gateway-signature") || "";
+  const expected = await hmacSha256Hex(versWebhookSecret, rawBody);
+  if (!signature || !safeEqual(expected, signature.toLowerCase())) return reply({ error: "Invalid webhook signature." }, 401);
+  let body: Record<string, unknown>;
+  try { body = JSON.parse(rawBody); } catch { return reply({ error: "Invalid JSON." }, 400); }
+  const orderCode = String(body.external_id || "").trim().toUpperCase();
+  const status = String(body.status || "").trim().toLowerCase();
+  if (!orderCode) return reply({ error: "Missing external_id." }, 400);
+  if (!["paid", "expired", "failed", "cancelled", "canceled"].includes(status)) {
+    return reply({ error: "Unsupported payment status." }, 400);
+  }
+  const rawAmount = body.amount ?? body.payable_amount;
+  if (rawAmount === undefined || rawAmount === null || rawAmount === "") {
+    return reply({ error: "Missing payment amount." }, 400);
+  }
+  const amount = Number(rawAmount);
+  if (!Number.isFinite(amount)) return reply({ error: "Invalid payment amount." }, 400);
+
+  const paidAtRaw = body.paid_at ? new Date(String(body.paid_at)) : new Date();
+  if (Number.isNaN(paidAtRaw.getTime())) return reply({ error: "Invalid paid_at timestamp." }, 400);
+
+  const { data: result, error: applyError } = await db.rpc("store_apply_vers_notification", {
+    p_order_code: orderCode,
+    p_status: status,
+    p_amount: amount,
+    p_paid_at: paidAtRaw.toISOString(),
+  });
+  if (applyError) {
+    console.error("Unable to apply Vers notification", orderCode, applyError);
+    return reply({ error: "Unable to apply payment notification. Admin review may be required." }, 409);
+  }
+  return reply({ received: true, result: String(result || "processed") });
+}
+
 
 function safeEqual(a: string, b: string) {
   const left = new TextEncoder().encode(a);
@@ -79,15 +203,37 @@ async function createPayment(req: Request) {
   }
 
   const body = await req.json();
+  if (body.action === "cancel_pending_order") {
+    const orderCode = String(body.order_code || "").trim().toUpperCase();
+    if (!/^BN-[A-F0-9]{10}$/.test(orderCode)) return reply({ error: "Kode pesanan tidak valid." }, 400);
+    const { data: result, error: cancelError } = await db.rpc("store_cancel_pending_order", {
+      p_order_code: orderCode,
+      p_customer_user_id: authData.user.id,
+    });
+    if (cancelError) {
+      console.error("Unable to cancel pending order", orderCode, cancelError);
+      return reply({ error: "Pesanan gagal dibatalkan. Silakan coba lagi atau hubungi admin." }, 409);
+    }
+    if (result !== "cancelled") return reply({ error: "Status pesanan sudah berubah atau tidak dapat dibatalkan." }, 409);
+    return reply({ success: true, order_code: orderCode });
+  }
+
   if (body.action === "resume_payment") {
     const orderCode = String(body.order_code || "").trim().toUpperCase();
     if (!/^BN-[A-F0-9]{10}$/.test(orderCode)) return reply({ error: "Kode pesanan tidak valid." }, 400);
     const { data: existing, error: existingError } = await db.from("store_orders")
-      .select("id,order_code,total_amount,items,status,customer_user_id,payment_provider")
+      .select("id,order_code,total_amount,items,status,customer_user_id,payment_provider,payment_url,midtrans_order_id")
       .eq("order_code", orderCode).maybeSingle();
     if (existingError || !existing || existing.customer_user_id !== authData.user.id) return reply({ error: "Pesanan tidak ditemukan." }, 404);
     if (existing.status !== "pending") return reply({ error: "Pesanan ini tidak lagi menunggu pembayaran." }, 409);
-    if (existing.payment_provider && existing.payment_provider !== "midtrans") return reply({ error: "Pesanan ini menggunakan pembayaran manual." }, 409);
+    if (existing.payment_provider === "vers_payment") {
+      // Resume an existing Vers Payment QRIS invoice instead of incorrectly sending it to Midtrans.
+      const storedUrl = String(existing.payment_url || "");
+      const paymentId = String(existing.midtrans_order_id || storedUrl.match(/\/api\/payments\/([^/]+)\/qr\.png(?:\?.*)?$/)?.[1] || "");
+      if (!paymentId) return reply({ error: "ID pembayaran gateway tidak ditemukan. Hubungi admin dengan kode pesanan " + existing.order_code }, 409);
+      return reply({ order_code: existing.order_code, redirect_url: "https://pay.verscan.net/pay/" + encodeURIComponent(paymentId) });
+    }
+    if (existing.payment_provider && existing.payment_provider !== "midtrans") return reply({ error: "Pesanan ini tidak menggunakan pembayaran otomatis." }, 409);
     if (!serverKey) return reply({ error: "Midtrans belum dikonfigurasi." }, 503);
     const orderItems = Array.isArray(existing.items) ? existing.items : [];
     const payload = {
@@ -107,7 +253,6 @@ async function createPayment(req: Request) {
         "Content-Type": "application/json",
         "Accept": "application/json",
         "Authorization": "Basic " + btoa(serverKey + ":"),
-        "X-Append-Notification": "https://wectusglyacjqtapyvpr.supabase.co/functions/v1/midtrans/notification",
         "X-Append-Notification": "https://wectusglyacjqtapyvpr.supabase.co/functions/v1/midtrans/notification",
       },
       body: JSON.stringify(payload),
@@ -135,89 +280,10 @@ async function createPayment(req: Request) {
   if (body.payment_method === "qris") {
     return await createManualQrisOrder(customerName, customerPhone, items, authData.user.id, voucherCode);
   }
-  if (!serverKey) {
-    return reply({ error: "Pembayaran Midtrans belum dapat diproses karena konfigurasi Server Key belum tersedia. Silakan pilih QRIS Manual secara terpisah atau hubungi admin." }, 503);
-  }
   if (customerName.length < 2 || customerPhone.replace(/\D/g, "").length < 8 || items.length < 1 || items.length > 20) {
     return reply({ error: "Data checkout tidak valid." }, 400);
   }
-
-  const { data: order, error: orderError } = await db.rpc("store_create_order", {
-    p_customer_name: customerName,
-    p_customer_phone: customerPhone,
-    p_items: items,
-    p_customer_user_id: authData.user.id,
-    p_voucher_code: voucherCode,
-  });
-  if (orderError || !order) {
-    console.error("store_create_order failed", orderError);
-    return reply({ error: "Produk tidak tersedia, voucher tidak valid, atau stok tidak mencukupi." }, 409);
-  }
-
-  const payload = {
-    transaction_details: { order_id: order.order_code, gross_amount: order.total_amount },
-    item_details: [{
-      id: "bangnet-order",
-      price: Number(order.total_amount),
-      quantity: 1,
-      name: "Pembelian Bangnet Store (total setelah diskon)",
-    }],
-    customer_details: { first_name: customerName, phone: customerPhone },
-    enabled_payments: ["qris", "gopay", "shopeepay"],
-    callbacks: { finish: Deno.env.get("STORE_FINISH_URL") || "https://toko.bangnet.store/?payment=finish" },
-  };
-
-  try {
-    const response = await fetch(midtransBase + "/snap/v1/transactions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-        "Authorization": "Basic " + btoa(serverKey + ":"),
-      },
-      body: JSON.stringify(payload),
-    });
-    const payment = await response.json().catch(() => ({}));
-    if (!response.ok || !payment.token || !payment.redirect_url) {
-      const midtransError = Array.isArray(payment.error_messages) ? payment.error_messages.join("; ") : String(payment.message || payment.error_messages || "Unknown Midtrans error");
-      const fallbackReason = `Midtrans HTTP ${response.status}: ${midtransError}`.slice(0, 600);
-      console.error("Midtrans Snap create transaction failed", fallbackReason);
-      await db.rpc("store_release_order_stock", { p_order_id: order.id });
-      await db.from("store_orders").update({
-        status: "failed",
-        payment_status: "create_failed",
-        updated_at: new Date().toISOString(),
-      }).eq("id", order.id);
-      return reply({ error: `Pembayaran Midtrans gagal dibuat. ${fallbackReason}. Silakan coba lagi atau pilih QRIS Manual secara terpisah.` }, 502);
-    }
-
-    const { error: saveError } = await db.from("store_orders").update({
-      midtrans_order_id: order.order_code,
-      midtrans_token: payment.token,
-      payment_url: payment.redirect_url,
-      payment_status: "pending",
-      payment_provider: "midtrans",
-      updated_at: new Date().toISOString(),
-    }).eq("id", order.id);
-    if (saveError) console.error("Unable to save Midtrans token metadata", saveError);
-
-    return reply({
-      order_code: order.order_code,
-      total_amount: order.total_amount,
-      token: payment.token,
-      redirect_url: payment.redirect_url,
-      payment_method: "qris",
-    });
-  } catch (error) {
-    console.error("Midtrans request failed", error);
-    await db.rpc("store_release_order_stock", { p_order_id: order.id });
-    await db.from("store_orders").update({
-      status: "failed",
-      payment_status: "create_failed",
-      updated_at: new Date().toISOString(),
-    }).eq("id", order.id);
-    return reply({ error: `Koneksi ke Midtrans bermasalah: ${String(error).slice(0, 400)}. Pesanan belum dibuat. Silakan coba lagi atau pilih QRIS Manual secara terpisah.` }, 502);
-  }
+  return await createVersPayment(customerName, customerPhone, items, authData.user.id, voucherCode);
 }
 
 async function notification(req: Request) {
@@ -297,6 +363,14 @@ Deno.serve(async (req: Request) => {
   const path = new URL(req.url).pathname;
   if (req.method === "GET" && path.endsWith("/notification")) {
     return reply({ ok: true, service: "midtrans-notification", environment: production ? "production" : "sandbox" });
+  }
+  // Match the more specific Vers webhook path before the generic Midtrans path.
+  if (req.method === "POST" && path.endsWith("/vers/notification")) {
+    try { return await versNotification(req); }
+    catch (error) { console.error("Vers webhook error", error); return reply({ error: "Vers notification processing failed." }, 500); }
+  }
+  if (req.method === "GET" && path.endsWith("/vers/notification")) {
+    return reply({ ok: true, service: "vers-payment-notification" });
   }
   if (req.method === "POST" && path.endsWith("/notification")) {
     try {
