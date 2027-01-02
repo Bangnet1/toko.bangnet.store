@@ -143,7 +143,7 @@ export default function App(){
   window.location.assign(data.redirect_url);
  }
  function openPendingPaymentChoice(order:any){const existingUrl=String(order?.payment_url||"");if(existingUrl){window.location.assign(existingUrl);return;}void resumeMidtransPayment(order);}
- async async function continuePendingPayment(){
+ async function continuePendingPayment(){
   const order=pendingPaymentChoice;
   if(!order)return;
   setPendingPaymentChoice(null);
