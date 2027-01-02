@@ -29,18 +29,16 @@ async function hmacSha256Hex(secret: string, value: string) {
 }
 
 async function releaseVersOrderAfterCreateFailure(orderId: string, orderCode: string) {
-  const { error: releaseError } = await db.rpc("store_release_order_stock", { p_order_id: orderId });
-  if (releaseError) {
-    console.error("Unable to release stock after Vers invoice creation failure", orderCode, releaseError);
+  // A single database transaction marks the order failed and restores its exact
+  // variant stock. If either step fails, both changes roll back.
+  const { data, error } = await db.rpc("store_fail_vers_order_creation", { p_order_id: orderId });
+  if (error) {
+    console.error("Unable to atomically fail Vers order and release stock", orderCode, error);
     return;
   }
-  // Compare-and-set: never overwrite a concurrently confirmed paid order.
-  const { error: updateError } = await db.from("store_orders").update({
-    status: "failed",
-    payment_status: "create_failed",
-    updated_at: new Date().toISOString(),
-  }).eq("id", orderId).eq("status", "pending").eq("stock_released", true);
-  if (updateError) console.error("Unable to mark failed Vers order", orderCode, updateError);
+  if (data !== "failed" && data !== "unchanged") {
+    console.error("Unexpected result while failing Vers order", orderCode, data);
+  }
 }
 
 async function createVersPayment(customerName: string, customerPhone: string, items: unknown[], customerUserId: string, voucherCode: string | null) {
@@ -55,6 +53,21 @@ async function createVersPayment(customerName: string, customerPhone: string, it
     console.error("Vers order creation failed", orderError);
     return reply({ error: "Produk tidak tersedia, voucher tidak valid, atau stok tidak mencukupi." }, 409);
   }
+
+  // Persist the provider before contacting the gateway. If the request outcome
+  // becomes ambiguous, resume-payment must never route this order to Midtrans.
+  const { error: providerError } = await db.from("store_orders").update({
+    payment_provider: "vers_payment",
+    payment_type: "QRIS Mandiri Otomatis",
+    payment_status: "creating",
+    updated_at: new Date().toISOString(),
+  }).eq("id", order.id).eq("status", "pending");
+  if (providerError) {
+    console.error("Unable to reserve VERS provider for order", order.order_code, providerError);
+    await releaseVersOrderAfterCreateFailure(String(order.id), String(order.order_code));
+    return reply({ error: "Pesanan gagal disiapkan untuk pembayaran. Silakan coba kembali." }, 500);
+  }
+
   try {
     const response = await fetch("https://pay.verscan.net/api/payments", {
       method: "POST",
@@ -72,11 +85,18 @@ async function createVersPayment(customerName: string, customerPhone: string, it
       }),
     });
     const payment = await response.json().catch(() => ({}));
-    if (!response.ok || !payment.id || !payment.checkout_url || !payment.qr_image_url) {
-      const reason = String(payment.message || payment.error || payment.detail || "Respons gateway tidak lengkap").slice(0, 500);
+    if (!response.ok) {
+      const reason = String(payment.message || payment.error || payment.detail || "Gateway menolak pembuatan invoice").slice(0, 500);
       console.error("Vers Payment create failed", response.status, reason);
       await releaseVersOrderAfterCreateFailure(String(order.id), String(order.order_code));
       return reply({ error: "Vers Payment gagal membuat QRIS: " + reason }, 502);
+    }
+    if (!payment.id || !payment.checkout_url || !payment.qr_image_url) {
+      // A successful HTTP response with an incomplete body is ambiguous: the
+      // gateway may already have created an invoice. Keep stock reserved and
+      // leave the order pending for reconciliation instead of risking oversell.
+      console.error("Vers Payment returned an incomplete successful response", order.order_code);
+      return reply({ error: "Respons pembayaran belum lengkap. Pesanan ditahan untuk pemeriksaan admin dengan kode " + order.order_code }, 502);
     }
     const { error: saveError } = await db.from("store_orders").update({
       payment_provider: "vers_payment",
@@ -99,9 +119,11 @@ async function createVersPayment(customerName: string, customerPhone: string, it
       gateway_payment_id: String(payment.id),
     });
   } catch (error) {
-    console.error("Vers Payment request failed", error);
-    await releaseVersOrderAfterCreateFailure(String(order.id), String(order.order_code));
-    return reply({ error: "Koneksi ke Vers Payment bermasalah. Silakan coba lagi atau pilih QRIS Manual." }, 502);
+    // Network failures are ambiguous: the gateway may have created the invoice
+    // before the connection was interrupted. Keep the reservation pending for
+    // reconciliation; never release stock on an uncertain gateway outcome.
+    console.error("Vers Payment request outcome is unknown; order remains reserved", order.order_code, error);
+    return reply({ error: "Status pembuatan pembayaran belum dapat dipastikan. Pesanan ditahan untuk pemeriksaan admin dengan kode " + order.order_code }, 502);
   }
 }
 
