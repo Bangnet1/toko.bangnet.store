@@ -255,7 +255,6 @@ async function createPayment(req: Request) {
         "Accept": "application/json",
         "Authorization": "Basic " + btoa(serverKey + ":"),
         "X-Append-Notification": "https://wectusglyacjqtapyvpr.supabase.co/functions/v1/midtrans/notification",
-        "X-Append-Notification": "https://wectusglyacjqtapyvpr.supabase.co/functions/v1/midtrans/notification",
       },
       body: JSON.stringify(payload),
     });
