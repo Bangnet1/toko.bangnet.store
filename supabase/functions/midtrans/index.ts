@@ -29,6 +29,21 @@ async function hmacSha256Hex(secret: string, value: string) {
   return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function releaseVersOrderAfterCreateFailure(orderId: string, orderCode: string) {
+  const { error: releaseError } = await db.rpc("store_release_order_stock", { p_order_id: orderId });
+  if (releaseError) {
+    console.error("Unable to release stock after Vers invoice creation failure", orderCode, releaseError);
+    return;
+  }
+  // Compare-and-set: never overwrite a concurrently confirmed paid order.
+  const { error: updateError } = await db.from("store_orders").update({
+    status: "failed",
+    payment_status: "create_failed",
+    updated_at: new Date().toISOString(),
+  }).eq("id", orderId).eq("status", "pending").eq("stock_released", true);
+  if (updateError) console.error("Unable to mark failed Vers order", orderCode, updateError);
+}
+
 async function createVersPayment(customerName: string, customerPhone: string, items: unknown[], customerUserId: string, voucherCode: string | null) {
   if (!versApiKey || !versMerchantId) {
     return reply({ error: "Vers Payment belum dikonfigurasi. Silakan hubungi admin atau gunakan QRIS Manual." }, 503);
@@ -61,8 +76,7 @@ async function createVersPayment(customerName: string, customerPhone: string, it
     if (!response.ok || !payment.id || !payment.checkout_url || !payment.qr_image_url) {
       const reason = String(payment.message || payment.error || payment.detail || "Respons gateway tidak lengkap").slice(0, 500);
       console.error("Vers Payment create failed", response.status, reason);
-      await db.rpc("store_release_order_stock", { p_order_id: order.id });
-      await db.from("store_orders").update({ status: "failed", payment_status: "create_failed", updated_at: new Date().toISOString() }).eq("id", order.id);
+      await releaseVersOrderAfterCreateFailure(String(order.id), String(order.order_code));
       return reply({ error: "Vers Payment gagal membuat QRIS: " + reason }, 502);
     }
     const { error: saveError } = await db.from("store_orders").update({
@@ -87,8 +101,7 @@ async function createVersPayment(customerName: string, customerPhone: string, it
     });
   } catch (error) {
     console.error("Vers Payment request failed", error);
-    await db.rpc("store_release_order_stock", { p_order_id: order.id });
-    await db.from("store_orders").update({ status: "failed", payment_status: "create_failed", updated_at: new Date().toISOString() }).eq("id", order.id);
+    await releaseVersOrderAfterCreateFailure(String(order.id), String(order.order_code));
     return reply({ error: "Koneksi ke Vers Payment bermasalah. Silakan coba lagi atau pilih QRIS Manual." }, 502);
   }
 }
